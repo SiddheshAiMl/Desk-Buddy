@@ -1,43 +1,45 @@
-# Desk Buddy
+# Desk Buddy · 0.3
 
-An ESP32-C3 desk companion with a 128×64 OLED, touch gestures, two independent lights, Blynk controls and a local web panel. The device can animate faces and run timers offline. Network time, Blynk and phone features depend on connectivity.
+A touch-controlled ESP32-C3 companion with 24 automatic expressions, a monochrome OLED, focus sessions, music gestures and a shared Android and browser dashboard.
 
-## Start here
+[Android APK](downloads/DeskBuddy-0.3.apk) · [Blynk pins](docs/blynk.md) · [Battery monitor](docs/battery.md) · [Test notes](docs/roadmap.md)
 
-1. Connect the board by USB. Close Arduino Serial Monitor and run `./DeskBuddy.ps1 -ShowKey` in PowerShell 7 from this folder. Change the port with `-Port COM10` if needed. Alternatively, send `key` with a newline at 115200 baud. Status lines include the current IP every ten seconds.
-2. On the same trusted Wi-Fi network, open the printed HTTP address. Sign in as **buddy** with the 24-character USB key. This interface uses HTTP Basic authentication. The key and contents travel unencrypted on the LAN. Keep the port private. Never post a screenshot of the key or a serial transcript containing it.
-3. Choose the Face page for expressions, Timer for focus sessions or Music for track information. Settings save about two seconds after a change. The device publishes saved controls on Blynk reconnect. Commands issued while disconnected may be overwritten.
-4. To change networks, send `wifi network name|password` over USB with a newline. This stores a local override and restarts the board. Keep serial logs private.
+<img src="docs/android.png" width="265" alt="Desk Buddy home with the animated bunny, weather and a running focus session"> <img src="docs/widgets.png" width="265" alt="Android home screen with the focus timer and shortcuts widgets">
 
-### Automatic faces
+Android emulator previews with sample data. The [0.3 APK](downloads/DeskBuddy-0.3.apk) is a debug-signed test build.
 
-On page 0 enable Automatic and Idle faces. The idle delay defaults to 60 seconds and can be set to 15–900 seconds. The first idle expressions are curious, tired and sleepy. All 24 expressions participate. Picking a face resets the delay and keeps automatic mode enabled. Disable Automatic to lock a face. Animation speed only changes motion within a face.
+## Connect
 
-### Touch
+1. Install the matching firmware and the Android app, or open [deskbuddy.local](http://deskbuddy.local/) on the same trusted Wi-Fi. If the address doesn't resolve, triple tap to cycle to Status and use the IP shown there. An existing app installation retains the saved key.
+2. Tap the touch sensor **five times quickly**. Enter the six digits from the OLED within 60 seconds. A code expires after five failed guesses or one successful pairing. The phone remembers the device key. The browser uses a cookie for 30 days.
+3. On Android, open **More → Phone & pairing settings** to pin **Buddy focus** and **Buddy shortcuts**. If your launcher doesn't support pinning, long press the home screen, select Widgets and find Desk Buddy. The refresh arrow reads current state. Android may delay background updates.
+4. Open **More → Weather**, find a city and select a result. Android requests a refresh on launch and schedules a network job every 30 minutes. The browser refreshes older readings when opened. Use Refresh now for an immediate check. The OLED marks cached readings older than 90 minutes. The ESP needs the app or browser to fetch new conditions.
 
-| Gesture | Normal | Music |
+The local protocol uses unencrypted HTTP. Pair on a private network and keep the device off the public internet. A recovery key remains available over USB at 115200 baud by sending `key` followed by a newline, or using `./DeskBuddy.ps1 -ShowKey`. Treat that value as a password. Use `wifi network name|password` with a newline over USB to change Wi-Fi.
+
+## Everyday use
+
+**Home** shows the current mood, weather and timer. Pick a screen, send a note, or put the OLED to sleep. **Style** controls the lights, themes, motion, brightness, contrast inversion, rotation and custom eyes. Select one to eight images or import a .hex pack. The uploader turns each image into 32×32 white-on-black pixels. Export the new pack before replacing your saved one.
+
+**Focus** starts a 5–120 minute work session and opens the timer screen automatically. The next phase is a five-minute break. On the timer screen, tap once to start, pause or resume and twice to reset. Timer sessions run on the board and stop on reboot. Change duration before a session. Set a reminder message and interval here as well. Clear the message to disable reminders.
+
+**Music** controls the paired phone over Bluetooth. Pair with Desk Buddy for media keys. For track and artwork display, grant notification access only if you trust the companion with notification and active session data. Optional alerts forward titles for one specified package. Leaving the field empty disables alert forwarding. Track metadata and weather are sent to the linked Blynk account, artwork stays on the LAN. Notification access is independent of weather.
+
+| Touch | Regular use | Music mode |
 |---|---|---|
-| Tap | Happy in automatic mode | Play or pause |
-| Double | Love in automatic mode, next face in manual mode | Next track |
-| Triple | Next page | Previous track |
+| Tap | Happy | Play / pause |
+| Double tap | Heart eyes | Next song |
+| Triple tap | Next page | Previous song |
 | Four taps | Enter music mode | Return to face |
+| Five taps | Show pairing code | Show pairing code |
 | Hold 1–2 seconds | Sleep | Volume up |
-| Hold 2 seconds or longer | Return to face | Volume down |
+| Hold 2+ seconds | Return to face | Volume down |
 
-Any gesture wakes a sleeping device. Release after each hold. For custom eyes, select one to eight images in the local panel, or load a previously exported .hex pack. Each frame is a 32×32 monochrome bitmap. White pixels light up. Uploading replaces the single saved pack. Choose a neutral face to preview it.
+The idle sequence starts curious, tired, then sleepy. The delay defaults to one minute and adjusts from 15 to 900 seconds. All 24 faces rotate automatically. Sleep and power off override the normal display until the device wakes. The connection banners use a Bluetooth device name, saved alias or short identifier. A browser can customize its label under More.
 
-## Android
+## Android build
 
-Version 0.2 adds a dashboard that uses the saved LAN address and USB key. Tap **Open dashboard** after setup. Subsequent launches go directly to controls. The dashboard works without notification access. Use **Connection settings** to change the phone name. When the correct Bluetooth device is connected, you can assign that name to it from the dashboard.
-
-The OLED briefly identifies BLE, dashboard and Blynk cloud connections. The BLE name comes from the peer's Device Name characteristic, or a saved alias, or a short device identifier. Browsers report a platform label unless you save a custom name in the local panel. Cloud reconnection only identifies Blynk. The native Blynk app does not report individual viewers to the firmware.
-
-Pair **Desk Buddy** in Bluetooth settings for media keys. To add metadata, install the locally built debug APK at `companion/build/DeskBuddy.apk` on Android 8 or later. Enter the device IP and USB key and tap **Save and test**. Enable notification access only if you trust the app with access to your notifications and active media sessions. Revoke access to stop the service.
-
-- The service polls Android media sessions every five seconds. Title, artist, album, playback state, app package and duration are forwarded to the linked Blynk account when online. Position and available monochrome cover art stay on the LAN. Media applications may omit these fields.
-- Optional alerts send titles from one specified package to the device. Leave the field blank to disable. The last alert stays visible on page 7 until replaced or rebooted.
-- For optional weather, enter city coordinates as latitude,longitude without spaces. The phone requests current conditions from [Open-Meteo](https://open-meteo.com/) every 30 minutes. The board forwards temperature and conditions to Blynk. A connected companion with notification access is needed for updates.
-- Build with `./companion/build.ps1` on Windows with Android Studio's bundled JDK, Android SDK platform 35 and Build Tools 35.0.0. The local debug signing key is under the ignored build folder. Keep it to install updates.
+Use PowerShell 7 on Windows with Android Studio's bundled JDK, Android platform 35 and Build Tools 35.0.0. Run `./companion/build.ps1`. It extracts the exact HTML from firmware/DeskBuddy/page.h and packages it with the Android controls and widgets. The debug APK is in companion/build. Preserve build/debug.jks privately to sign updates. The published APK is a personal test build. A different signing certificate requires uninstalling and pairing again.
 
 ## Firmware
 

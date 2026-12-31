@@ -47,12 +47,15 @@ if($TestTimer){
     Set-DeskTimer 1
     Start-Sleep -Seconds 3
     $state=Get-DeskState
-    if($state[29] -ne 1 -or $state[28] -ge $initial[19]*60){throw 'Countdown failed'}
+    if($state[9] -ne 5 -or $state[29] -ne 1 -or $state[28] -ge $initial[19]*60){throw 'Focus screen or countdown failed'}
     Set-DeskTimer 2
     $paused=Get-DeskState
     Start-Sleep -Seconds 2
     if($paused[29] -ne 2 -or (Get-DeskState)[28] -ne $paused[28]){throw 'Pause failed'}
+    Set-DeskTimer 1
+    Start-Sleep -Seconds 2
+    if((Get-DeskState)[28] -ge $paused[28]){throw 'Resume failed'}
   } finally { Set-DeskTimer 3 }
   if((Get-DeskState)[29] -ne 0){throw 'Reset failed'}
-  Write-Host 'Timer start, pause and reset OK'
+  Write-Host 'Timer start, pause, resume and reset OK'
 }

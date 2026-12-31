@@ -5,16 +5,16 @@ The web dashboard has two rows. On a phone use the responsive local panel, or re
 | Row | Switch | Switch | Slider | Slider |
 |---|---|---|---|---|
 | Lighting and display | Heart V2 | Multicolour V1 | Page V9 | Brightness V4 |
-| Personality | Automatic V0 | Music V16 | Expression V3 | Speed V13 |
+| Personality | Animations V5 | Music V16 | Focus minutes V19 | Speed V13 |
 
-Use steps of one and send sliders on release. Switches use 0 and 1. Selecting a face resets the idle delay without switching modes. Music mode switches to page 6. Turning it off selects page 0.
+Use steps of one and send sliders on release. Switches use 0 and 1. The board selects faces automatically. Music mode switches to page 6. Turning it off selects page 0.
 
-For the [native mobile editor](https://docs.blynk.io/en/blynk.apps/constructor), open Blynk IoT with the same account, tap the wrench, choose Desk Buddy and use + to add the controls above. Add V15 as an Idle faces switch and V27 as a percentage gauge if a MAX17048 is installed. Return to the device view to operate the widgets. The companion APK provides these controls over the LAN independently of Blynk mobile layout.
+For the [native mobile editor](https://docs.blynk.io/en/blynk.apps/constructor), open Blynk IoT with the same account, tap the wrench, choose Desk Buddy and use + to add the controls above. Add V27 as a percentage gauge only if a MAX17048 is installed. Return to the device view to operate the widgets. The companion APK provides these controls over the LAN independently of Blynk mobile layout.
 
 | Pin | Type and use |
 |---|---|
-| V0–2 | Integer switches as above |
-| V3 | Integer 0–23 in order of the local expression menu |
+| V0–2 | V0 retired, V1 multicolour, V2 heart |
+| V3 | Retired manual control. Expressions always run automatically. |
 | V4 | Integer 1–255 contrast |
 | V5 | Animation switch |
 | V6 | Integer 0–3 for 0°, 90°, 180°, 270° |
@@ -26,7 +26,7 @@ For the [native mobile editor](https://docs.blynk.io/en/blynk.apps/constructor),
 | V12 | Integer 0–9 for face decoration |
 | V13 | Integer 1–10 animation speed |
 | V14 | Integer 0–20 motion variations |
-| V15–16 | Idle face sequence (formerly Random Personality) and music switches |
+| V15–16 | V15 reserved for compatibility, V16 music mode |
 | V17 | Command 0 idle, 1 play/pause, 2 next, 3 previous, 4 volume up. Hold touch for volume down. |
 | V18 | Bluetooth connection indicator |
 | V19 | Focus minutes 5–120, firmware default 25 |
