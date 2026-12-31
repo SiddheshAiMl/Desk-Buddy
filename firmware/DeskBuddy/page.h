@@ -71,5 +71,3 @@ $('files').onchange=async e=>{
 };
 $('save').onclick=()=>post(hex,'/frames');
 </script>)HTML";
-
-

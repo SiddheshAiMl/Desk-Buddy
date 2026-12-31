@@ -27,4 +27,3 @@ apksigner.bat sign --ks build/debug.jks --ks-pass pass:android --out build/DeskB
 Check-Result
 apksigner.bat verify build/DeskBuddy.apk
 Check-Result
-
