@@ -80,7 +80,13 @@ void face(int f, uint32_t now) {
     oled.fillRoundRect(x - a, y - b, a * 2, b * 2, radius, 1);
     int dx = f == 16 ? -a / 2 : f == 17 ? a / 2 : wave;
     int dy = f == 18 ? -b / 2 : f == 19 ? b / 2 : 0;
-    oled.fillCircle(x + dx, y + dy, max(1, min(a, b) / 3), 0);
+    int pupil = max(1, min(a, b) * 2 / 5);
+    oled.fillCircle(x + dx, y + dy, pupil, 0);
+    if (pupil >= 3) oled.fillCircle(x + dx - 1, y + dy - 1, 1, 1);
+    if (w > 64 && f != 22)
+      for (int j = -3; j <= 3; j += 3)
+        oled.drawLine(x + side * 16 + j, y + b + 2, x + side * 16 + j - 2,
+                      y + b + 5, 1);
     if (f == 4 || f == 20) {
       int slope = (f == 4 ? 1 : -1) * side * 5;
       oled.drawLine(x - a, y - b - 4 + slope, x + a, y - b - 4 - slope, 1);
@@ -116,6 +122,13 @@ void render(uint32_t now) {
   oled.setTextWrap(false);
   oled.setTextColor(1);
   int w = oled.width(), mid = oled.height() / 2;
+  if (pairing.length()) {
+    lineAt("PAIR", mid - 26);
+    lineAt(pairing, mid - 8, w == 128 ? 2 : 1);
+    lineAt(String(60 - (now - pairStart) / 1000UL) + "s", mid + 17);
+    oled.display();
+    return;
+  }
   if (showingBanner(now)) {
     auto& b = banners[firstBanner];
     oled.drawRoundRect(0, mid - 31, w, 62, 7, 1);
@@ -131,7 +144,21 @@ void render(uint32_t now) {
   int page = v[10] ? 0 : int32_t(notice - now) > 0 ? 7 : v[9];
   const char* titles[] = {"",        "CLOCK", "MESSAGE", "STATUS",
                           "WEATHER", "FOCUS", "MUSIC",   "ALERT"};
-  if (page) lineAt(page == 5 && v[29] == 3 ? "BREAK" : titles[page], mid - 29);
+  if (page) {
+    String title = page == 5 && (v[29] == 3 || (v[29] == 2 && pausedBreak))
+                       ? "BREAK"
+                       : titles[page];
+    int width = min(w, int(title.length() * 6 + 12));
+    oled.fillRoundRect((w - width) / 2, mid - 32, width, 13, 6, 1);
+    oled.setTextColor(0);
+    lineAt(title, mid - 29);
+    oled.setTextColor(1);
+    if (w > 64)
+      for (int x : {11, 116}) {
+        oled.drawFastHLine(x - 3, mid - 26, 7, 1);
+        oled.drawFastVLine(x, mid - 29, 7, 1);
+      }
+  }
   switch (page) {
     case 0:
       face(f, now);
@@ -164,12 +191,44 @@ void render(uint32_t now) {
              mid + 16);
       break;
     case 4:
-      lineAt(msg[23].length() ? msg[23] + " C" : "-- C", mid - 10, 2);
-      lineAt(msg[24], mid + 14);
+      if (msg[23].length()) {
+        if (w > 64) {
+          if (msg[24] == "Clear") {
+            oled.fillCircle(20, mid - 3, 7, 1);
+            for (int j = 0; j < 8; j++) {
+              float a = j * PI / 4;
+              oled.drawLine(20 + 10 * cos(a), mid - 3 + 10 * sin(a),
+                            20 + 13 * cos(a), mid - 3 + 13 * sin(a), 1);
+            }
+          } else {
+            oled.fillCircle(19, mid - 6, 8, 1);
+            oled.fillRoundRect(5, mid - 6, 30, 11, 5, 1);
+            if (msg[24] != "Cloudy")
+              for (int x = 11; x < 35; x += 8)
+                oled.drawLine(x, mid + 7, x - 2, mid + 10, 1);
+          }
+        }
+        lineAt(msg[23] + " C", mid - 10, w > 64 ? 2 : 1, w > 64 ? 36 : 0);
+        bool old = !weatherTime || time(nullptr) - weatherTime > 5400;
+        lineAt((old ? String("Last: ") : String("")) + msg[24], mid + 16);
+      } else {
+        lineAt("Sync from", mid - 7);
+        lineAt("phone", mid + 7);
+      }
       break;
     case 5:
-      lineAt(durationText(v[29] ? v[28] : v[19] * 60), mid - 9, 2);
-      lineAt(v[29] == 2 ? "Paused" : v[29] ? "Running" : "Ready", mid + 14);
+      lineAt(durationText(v[29] ? v[28] : v[19] * 60), mid - 14,
+             w > 64 ? 3 : 2);
+      oled.drawRoundRect(5, mid + 11, w - 10, 6, 3, 1);
+      if (v[29]) {
+        int total = (v[29] == 3 || pausedBreak) ? 300 : focusLength;
+        if (total)
+          oled.fillRect(7, mid + 13, (w - 14) * (total - v[28]) / total, 2, 1);
+      }
+      lineAt(v[29] == 2 ? "Tap resume"
+             : v[29]    ? "Tap pause"
+                        : "Tap start",
+             mid + 22);
       break;
     case 6: {
       int left = hasCover && w == 128 ? 35 : 0;

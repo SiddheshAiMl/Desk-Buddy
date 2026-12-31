@@ -5,6 +5,10 @@ Adafruit_SSD1306 oled(128, 64, &Wire, -1);
 NimBLECharacteristic *media;
 bool screen, online, dirty;
 String password, msg[40];
+String location, pairing;
+uint32_t pairStart, weatherTime;
+int tries, focusLength, previousPage;
+bool pausedBreak;
 int v[40] = {1, 0, 0,  0, 128, 1, 2, 0, 0, 0, 0, 0, 0, 5, 0, 1, 0, 0, 0, 25,
              0, 0, 60, 0, 0,   0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1};
 const int maximum[] = {1, 1, 1,    23, 255, 1,     3,     1,   0,    7,
@@ -24,13 +28,9 @@ void respond(int expression) {
   nextMood = 0;
 }
 void updateMood(uint32_t now) {
-  if (!v[0] || v[10] || !v[39] || v[9] != 0) return;
+  if (v[10] || !v[39] || v[9] != 0) return;
   if (now - lastFace < idleSeconds * 1000UL) return;
   lastFace = now;
-  if (!v[15]) {
-    mood = 0;
-    return;
-  }
   do {
     int candidate = idleFaces[nextMood];
     nextMood = (nextMood + 1) % 24;
@@ -131,7 +131,18 @@ void change(int p, String value) {
     v[p] = constrain(n, low, maximum[p]);
   }
   if (p == 4 || p == 6 || p == 7 || p == 39) configureScreen();
-  if (p == 3) respond(v[3]);
+  if (p == 0 || p == 15) v[p] = 1;
+  if (p == 3) return;  // retired manual control
+  if (p == 24) {
+    weatherTime = time(nullptr);
+    prefs.putString("temp", msg[23]);
+    prefs.putString("sky", msg[24]);
+    prefs.putUInt("observed", weatherTime);
+  }
+  if (p == 8 && msg[8].length()) {
+    v[9] = 2;
+    if (Blynk.connected()) Blynk.virtualWrite(9, 2);
+  }
   if (p == 0 || p == 10 || p == 15 || p == 39 || (p == 9 && !v[9])) respond(0);
   if (p == 16) {
     v[9] = v[16] ? 6 : 0;
@@ -145,13 +156,33 @@ void change(int p, String value) {
   }
   if (p == 20) {
     if (v[p]) respond(v[p] == 1 ? 9 : 0);
-    if (v[p] == 1) {
-      if (v[29] != 2) v[28] = v[19] * 60;
-      v[29] = 1;
+    if (v[p] == 1 && (v[29] == 0 || v[29] == 2)) {
+      if (!v[29]) {
+        previousPage = v[9] == 5 ? 0 : v[9];
+        focusLength = v[28] = v[19] * 60;
+        pausedBreak = false;
+      }
+      v[29] = pausedBreak ? 3 : 1;
       tick = millis();
+      v[9] = 5;
+      v[10] = 0;
+      v[39] = 1;
+      configureScreen();
+      notice = 0;
+      bannerCount = 0;
     }
-    if (v[p] == 2 && v[29] == 1) v[29] = 2;
-    if (v[p] == 3) v[28] = v[29] = 0;
+    if (v[p] == 2 && (v[29] == 1 || v[29] == 3)) {
+      pausedBreak = v[29] == 3;
+      v[29] = 2;
+    }
+    if (v[p] == 3) {
+      if (v[9] == 5 && v[29]) v[9] = previousPage;
+      v[28] = v[29] = 0;
+    }
+    if (Blynk.connected()) {
+      Blynk.virtualWrite(9, v[9]);
+      Blynk.virtualWrite(20, 0);
+    }
     v[p] = 0;
   }
   if (p == 21 || p == 22) reminder = millis();
@@ -201,6 +232,14 @@ void local(int p, int n) {
 }
 void gesture(int taps, int duration) {
   lastFace = millis();
+  if (taps >= 5) {
+    pairing = String(100000 + esp_random() % 900000);
+    pairStart = millis();
+    tries = 0;
+    v[39] = 1;
+    configureScreen();
+    return;
+  }
   if (v[10] || !v[39]) {
     local(10, 0);
     local(39, 1);
@@ -215,16 +254,15 @@ void gesture(int taps, int duration) {
       local(10, 1);
   } else if (taps >= 4)
     local(16, !v[16]);
+  else if (v[9] == 5 && taps <= 2)
+    local(20, taps == 2 ? 3 : (v[29] == 1 || v[29] == 3) ? 2 : 1);
   else if (v[16])
     command(taps);
   else if (taps == 1)
     respond(1);
   else if (taps == 2) {
     local(9, 0);
-    if (v[0])
-      respond(7);
-    else
-      local(3, (v[3] + 1) % 24);
+    respond(7);
   } else
     local(9, (v[9] + 1) % 8);
   notice = 0;
@@ -265,6 +303,10 @@ void setup() {
   digitalWrite(6, LOW);
   digitalWrite(3, LOW);
   prefs.begin("deskbuddy");
+  location = prefs.getString("city", "");
+  msg[23] = prefs.getString("temp", "");
+  msg[24] = prefs.getString("sky", "");
+  weatherTime = prefs.getUInt("observed", 0);
   idleSeconds = prefs.getUInt("idleSecs", 60);
   msg[8] = prefs.getString("message", "Hello!");
   msg[21] = prefs.getString("remind", "");
@@ -274,6 +316,8 @@ void setup() {
     for (int i = 0; i < 40; i++)
       if (persistent(i)) v[i] = saved[i];
   }
+  v[0] = v[15] = 1;
+  if (v[9] == 5) v[9] = 0;
   countFrames = prefs.getBytesLength("frames") / 128;
   if (countFrames) prefs.getBytes("frames", frames, sizeof frames);
   Wire.begin(4, 5);
@@ -296,21 +340,26 @@ void loop() {
   uint32_t now = millis();
   static uint32_t draw, report, retry;
   touch(now);
+  now = millis();
   v[18] = NimBLEDevice::getServer()->getConnectedCount() > 0;
   if (peerResults) monitorBluetooth(now);
   v[25] = WiFi.isConnected();
   if (v[25] != online) {
     online = v[25];
-    if (online)
+    if (online) {
       web.begin();
-    else
+      if (MDNS.begin("deskbuddy")) MDNS.addService("http", "tcp", 80);
+    } else {
+      MDNS.end();
       web.stop();
+    }
   }
   if (!online && now - retry > 25000) {
     WiFi.reconnect();
     retry = now;
   }
   updateMood(now);
+  if (pairing.length() && now - pairStart >= 60000) pairing = "";
   checkBattery(now);
   if (v[29] == 1 || v[29] == 3) {
     while (now - tick >= 1000 && v[28] > 0) {
@@ -322,6 +371,11 @@ void loop() {
           change(37, "Time for a break");
         } else {
           v[29] = 0;
+          if (v[9] == 5) {
+            v[9] = previousPage;
+            sendValue(9);
+          }
+          pausedBreak = false;
           change(37, "Break finished");
         }
       }

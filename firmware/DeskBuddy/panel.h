@@ -1,7 +1,19 @@
 #include "page.h"
+String quoted(String value) {
+  value.replace("\\", "\\\\");
+  value.replace("\"", "\\\"");
+  for (unsigned i = 0; i < value.length(); i++)
+    if ((uint8_t)value[i] < 32) value.setCharAt(i, ' ');
+  return "\"" + value + "\"";
+}
+bool signedIn() {
+  String cookies = "; " + web.header("Cookie") + ";";
+  return cookies.indexOf("; desk=" + password + ";") >= 0 ||
+         web.authenticate("buddy", password.c_str());
+}
 bool authorized() {
-  if (!web.authenticate("buddy", password.c_str())) {
-    web.requestAuthentication();
+  if (!signedIn()) {
+    web.send(401, "text/plain", "Pair again");
     return false;
   }
   if (web.method() == HTTP_POST && !web.hasHeader("X-Buddy")) {
@@ -19,8 +31,28 @@ void panel() {
     password = buf;
     prefs.putString("key", password);
   }
-  const char* headers[] = {"X-Buddy", "User-Agent"};
-  web.collectHeaders(headers, 2);
+  const char* headers[] = {"X-Buddy", "User-Agent", "Cookie"};
+  web.collectHeaders(headers, 3);
+  web.on("/pair", HTTP_POST, [] {
+    if (!web.hasHeader("X-Buddy") || !pairing.length() ||
+        millis() - pairStart >= 60000 || tries >= 5) {
+      web.send(403, "text/plain", "Tap five times to pair");
+      return;
+    }
+    if (web.arg("code") != pairing) {
+      if (++tries >= 5) pairing = "";
+      web.send(403, "text/plain", "Check code");
+      return;
+    }
+    pairing = "";
+    web.sendHeader("Cache-Control", "no-store");
+    if (web.arg("app") != "1")
+      web.sendHeader(
+          "Set-Cookie",
+          "desk=" + password +
+              "; Path=/; HttpOnly; SameSite=Strict; Max-Age=2592000");
+    web.send(200, "text/plain", web.arg("app") == "1" ? password : "OK");
+  });
   web.on("/hello", HTTP_POST, [] {
     if (!authorized()) return;
     String label = cleanLabel(web.arg("name"));
@@ -37,17 +69,28 @@ void panel() {
     web.send(200, "text/plain", "OK");
   });
   web.on("/", HTTP_GET, [] {
-    if (authorized()) web.send_P(200, "text/html", pageHtml);
+    web.sendHeader("Cache-Control", "no-store");
+    if (signedIn())
+      web.send_P(200, "text/html; charset=utf-8", pageHtml);
+    else
+      web.send(
+          200, "text/html",
+          R"PAIR(<meta name=viewport content="width=device-width,initial-scale=1"><style>body{background:#fff7ee;color:#312636;font:18px system-ui;max-width:360px;margin:15vh auto;padding:24px}input,button{padding:15px;border-radius:18px;border:0;font:inherit;width:100%;margin:6px 0}button{background:#332945;color:white}</style><h1>Desk Buddy</h1><p>Tap the touch pad five times quickly. Enter the six digits on the OLED within a minute.</p><form><input required inputmode=numeric maxlength=6 pattern="[0-9]{6}" placeholder="Pairing code"><button>Pair this browser</button></form><small>Use only on trusted Wi-Fi. Local traffic is unencrypted.</small><script>document.querySelector('form').onsubmit=async e=>{e.preventDefault();let r=await fetch('/pair',{method:'POST',headers:{'X-Buddy':'1'},body:new URLSearchParams({code:document.querySelector('input').value})});if(r.ok)location.reload();else alert(await r.text())}</script>)PAIR");
   });
   web.on("/personality", HTTP_GET, [] {
     if (!authorized()) return;
-    String json = String("{\"seconds\":") + idleSeconds + ",\"face\":" +
-                  (v[10]  ? 5
-                   : v[0] ? mood
-                          : v[3]) +
-                  ",\"elapsed\":" + ((millis() - lastFace) / 1000UL) +
-                  ",\"millivolts\":" + batteryMv +
-                  ",\"percent\":" + batteryPct + "}";
+    String json =
+        String("{\"seconds\":") + idleSeconds + ",\"face\":" +
+        (v[10]  ? 5
+         : v[0] ? mood
+                : v[3]) +
+        ",\"elapsed\":" + ((millis() - lastFace) / 1000UL) +
+        ",\"millivolts\":" + batteryMv + ",\"percent\":" + batteryPct +
+        ",\"city\":" + quoted(location) + ",\"temp\":" + quoted(msg[23]) +
+        ",\"sky\":" + quoted(msg[24]) + ",\"observed\":" + weatherTime +
+        ",\"note\":" + quoted(msg[8]) + ",\"reminder\":" + quoted(msg[21]) +
+        ",\"song\":" + quoted(msg[30]) + ",\"artist\":" + quoted(msg[31]) +
+        ",\"cloud\":" + int(Blynk.connected()) + "}";
     web.send(200, "application/json", json);
   });
   web.on("/state", HTTP_GET, [] {
@@ -63,6 +106,16 @@ void panel() {
     if (!authorized()) return;
     for (int i = 0; i < web.args(); i++) {
       String name = web.argName(i);
+      if (name == "city") {
+        location = web.arg(i).substring(0, 80);
+        prefs.putString("city", location);
+        msg[23] = msg[24] = "";
+        weatherTime = 0;
+        prefs.remove("temp");
+        prefs.remove("sky");
+        prefs.remove("observed");
+        continue;
+      }
       if (name == "bleName") {
         if (!v[18]) {
           web.send(409, "text/plain", "Connect Bluetooth first");

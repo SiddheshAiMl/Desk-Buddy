@@ -4,6 +4,7 @@
 #include "example.h"
 #endif
 #include <WiFi.h>
+#include <ESPmDNS.h>
 #include <Wire.h>
 #include <Adafruit_SSD1306.h>
 #include <BlynkSimpleEsp32_SSL.h>
