@@ -1,24 +1,18 @@
-# Roadmap
+# Verification and remaining work
 
-All items are pending source recovery or implementation verification.
+## Bench checks, 31 December 2026
 
-## Preserve existing project
-- [ ] Recover original sketches in chronological order, including each stage and final integrated version.
-- [ ] Record hardware board, modules, wiring, pin mapping and power requirements.
-- [ ] Record library versions, build/upload instructions and test results.
-- [ ] Remove real Wi-Fi credentials, Blynk tokens and weather API keys from imported files.
+- Recovered one earlier Arduino sketch and removed its credential definitions. The original remains outside the repository.
+- Identified an ESP32-C3 revision 0.4 with 4 MB flash on COM10. Saved a full private flash backup before writing.
+- Built and flashed the integrated version. The final image used 1,454,871 bytes of the 3,145,728-byte app partition. Flash verification passed.
+- Confirmed OLED acknowledgement, network association, Blynk TLS connection and local API access over USB and LAN. The final build connected to Blynk after a retry at about 22 seconds.
+- Applied V9 and V22 corrections and eight web widgets. Verified a Blynk page command through the local state API and restored the face. Rechecked timer start, pause and reset after the final upload.
+- Built and verified a debug-signed companion APK. No Android device was attached.
 
-## Feature checklist
-- [ ] Heart LED and other LEDs: independent on/off and exclusive modes.
-- [ ] RGB control and display customization.
-- [ ] Blynk dashboard: virtual pins, widgets, setup and synchronization.
-- [ ] Custom bitmap eyes, animation packs and themes.
-- [ ] Clock, weather, Pomodoro and reminders.
-- [ ] Web interface for custom messages and animations.
-- [ ] Phone notifications and persistent personality settings.
-- [ ] Touch media controls: single tap play/pause, double tap next track; verify Bluetooth HID or appropriate phone integration and YouTube Music compatibility.
+## Still to validate
 
-## Repository completion
-- [ ] Import original code before labeling any version a release.
-- [ ] Add safe sample configuration, hardware docs, build CI, tests and troubleshooting.
-- [ ] Choose a license with the owner.
+- Inspect physical OLED output in four orientations, touch timing, driver ratings and actual light output. No camera or physical touch feedback was available.
+- Pair a phone and test BLE controls, notification access, media artwork, YouTube Music, weather, and reconnect behavior. Confirm foreground and background behavior on the intended phone.
+- Set up the separate Blynk mobile layout if desired. The phone browser can use the local dashboard directly.
+- Hardware battery telemetry needs a confirmed sensing circuit. Leave the battery fields unused.
+- Choose a license before distribution. Historical sketches other than the recovered version were not verified.
