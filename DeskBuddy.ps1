@@ -1,4 +1,4 @@
-param([string]$Port='COM10',[switch]$ShowKey,[switch]$TestTimer)
+param([string]$Port='COM10',[switch]$ShowKey,[switch]$TestTimer,[switch]$TestDashboard)
 $ErrorActionPreference='Stop'
 $serial=[System.IO.Ports.SerialPort]::new($Port,115200)
 $serial.DtrEnable=$true
@@ -29,6 +29,18 @@ function Set-DeskTimer([int]$action){Invoke-RestMethod "$base/set" -Method Post 
 $initial=Get-DeskState
 if($initial.Length -ne 40){throw 'Unexpected device state'}
 Write-Host "Local API OK. Page $($initial[9]), brightness $($initial[4]), speed $($initial[13])"
+if($TestDashboard){
+  $panel=Invoke-WebRequest "$base/" -Headers $headers -NoProxy -MaximumRedirection 0 -TimeoutSec 8
+  if(!$panel.Content.Contains('/hello') -or !$panel.Content.Contains('Idle seconds')){throw 'Old dashboard detected'}
+  $settings=Invoke-RestMethod "$base/personality" -Headers $headers -NoProxy -MaximumRedirection 0 -TimeoutSec 8
+  if($settings.face -notin (0..23) -or $settings.seconds -lt 15 -or $settings.seconds -gt 900){throw 'Invalid personality state'}
+  Write-Host "Expression $($settings.face), interval $($settings.seconds) seconds, automatic $($initial[0]), idle $($initial[15])"
+  if($settings.percent -ge 0){Write-Host "Gauge $($settings.percent)% at $($settings.millivolts) mV"}
+  else{Write-Host 'Battery reading unavailable'}
+  $reply=Invoke-RestMethod "$base/hello" -Method Post -Headers $headers -Body @{name='Windows PC'} -NoProxy -MaximumRedirection 0 -TimeoutSec 8
+  if($reply -ne 'OK'){throw 'Dashboard connection notice failed'}
+  Write-Host 'Dashboard connection notice accepted'
+}
 if($TestTimer){
   if($initial[29] -ne 0){throw 'Timer already active. Skipping test.'}
   try {

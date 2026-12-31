@@ -11,13 +11,73 @@ const int maximum[] = {1, 1, 1,    23, 255, 1,     3,     1,   0,    7,
                        1, 4, 9,    10, 20,  1,     1,     4,   1,    120,
                        3, 0, 1440, 60, 0,   1,     5,     100, 7200, 3,
                        0, 0, 0,    2,  0,   86400, 86400, 0,   4,    1};
-uint32_t changed, reminder, reaction, notice, tick, lastFace;
+uint32_t changed, reminder, notice, tick, lastFace;
+uint32_t idleSeconds = 60;
+int nextMood = 0;
+// Start with curiosity, boredom and a nap. Visit every face once per cycle.
+const uint8_t idleFaces[] = {8, 10, 5,  18, 3,  1, 16, 17, 13, 11, 7,  0,
+                             9, 21, 23, 15, 14, 6, 12, 19, 20, 2,  22, 4};
 int mood = 0;
+void respond(int expression) {
+  mood = expression;
+  lastFace = millis();
+  nextMood = 0;
+}
+void updateMood(uint32_t now) {
+  if (!v[0] || v[10] || !v[39] || v[9] != 0) return;
+  if (now - lastFace < idleSeconds * 1000UL) return;
+  lastFace = now;
+  if (!v[15]) {
+    mood = 0;
+    return;
+  }
+  do {
+    int candidate = idleFaces[nextMood];
+    nextMood = (nextMood + 1) % 24;
+    if (candidate != mood) {
+      mood = candidate;
+      break;
+    }
+  } while (true);
+}
+int batteryMv = -1, batteryPct = -1;
+int gaugeRegister(uint8_t reg) {
+  Wire.beginTransmission(0x36);
+  Wire.write(reg);
+  if (Wire.endTransmission(false) ||
+      Wire.requestFrom(uint8_t(0x36), size_t(2)) != 2)
+    return -1;
+  int high = Wire.read();
+  return high * 256 + Wire.read();
+}
+void checkBattery(uint32_t now) {
+  static uint32_t checked, published;
+  static int previous = -1;
+  if (checked && now - checked < 30000) return;
+  checked = now;
+  batteryMv = batteryPct = -1;
+  Wire.beginTransmission(0x36);
+  if (Wire.endTransmission() || (gaugeRegister(8) & 0xfff0) != 0x10) return;
+  int raw = gaugeRegister(2), soc = gaugeRegister(4);
+  // MAX17048 VCELL is 78.125 microvolts/LSB. SOC is in 1/256 percent.
+  int mv = (raw * 5 + 32) / 64;
+  if (mv < 2000 || mv > 4500 || soc < 0 || soc > 110 * 256) return;
+  batteryMv = mv;
+  batteryPct = min(100, (soc + 128) / 256);
+  if (Blynk.connected() &&
+      (previous != batteryPct || now - published >= 900000)) {
+    Blynk.virtualWrite(27, batteryPct);
+    previous = batteryPct;
+    published = now;
+  }
+}
 uint8_t frames[8][128];
 uint8_t cover[128];
 bool hasCover = false;
 int countFrames;
+#include "connections.h"
 void startBLE() {
+  peerResults = xQueueCreate(2, sizeof(PeerName));
   NimBLEDevice::init("Desk Buddy");
   NimBLEDevice::setSecurityAuth(true, false, true);
   auto server = NimBLEDevice::createServer();
@@ -71,12 +131,11 @@ void change(int p, String value) {
     v[p] = constrain(n, low, maximum[p]);
   }
   if (p == 4 || p == 6 || p == 7 || p == 39) configureScreen();
-  if (p == 3 && v[0]) {
-    v[0] = 0;
-    if (Blynk.connected()) Blynk.virtualWrite(0, 0);
-  }
+  if (p == 3) respond(v[3]);
+  if (p == 0 || p == 10 || p == 15 || p == 39 || (p == 9 && !v[9])) respond(0);
   if (p == 16) {
     v[9] = v[16] ? 6 : 0;
+    respond(3);
     if (Blynk.connected()) Blynk.virtualWrite(9, v[9]);
   }
   if (p == 30) hasCover = false;
@@ -85,6 +144,7 @@ void change(int p, String value) {
     v[p] = 0;
   }
   if (p == 20) {
+    if (v[p]) respond(v[p] == 1 ? 9 : 0);
     if (v[p] == 1) {
       if (v[29] != 2) v[28] = v[19] * 60;
       v[29] = 1;
@@ -95,7 +155,10 @@ void change(int p, String value) {
     v[p] = 0;
   }
   if (p == 21 || p == 22) reminder = millis();
-  if (p == 37) notice = millis() + 8000;
+  if (p == 37) {
+    notice = millis() + 8000;
+    respond(11);
+  }
   if (p == 1 || p == 2) v[38] = 0;
   if (persistent(p)) {
     changed = millis();
@@ -104,7 +167,10 @@ void change(int p, String value) {
 }
 BLYNK_WRITE_DEFAULT() { change(request.pin, param.asStr()); }
 int syncIndex = 40;
-BLYNK_CONNECTED() { syncIndex = 0; }
+BLYNK_CONNECTED() {
+  syncIndex = 0;
+  announce("Cloud", "Blynk");
+}
 void sendValue(int p) {
   if (!Blynk.connected()) return;
   if (!maximum[p] || p == 23)
@@ -134,6 +200,7 @@ void local(int p, int n) {
   if (p < 37 && p != 17 && p != 20) sendValue(p);
 }
 void gesture(int taps, int duration) {
+  lastFace = millis();
   if (v[10] || !v[39]) {
     local(10, 0);
     local(39, 1);
@@ -151,11 +218,13 @@ void gesture(int taps, int duration) {
   else if (v[16])
     command(taps);
   else if (taps == 1)
-    reaction = millis() + 2000;
+    respond(1);
   else if (taps == 2) {
-    local(0, 0);
-    local(3, (v[3] + 1) % 24);
     local(9, 0);
+    if (v[0])
+      respond(7);
+    else
+      local(3, (v[3] + 1) % 24);
   } else
     local(9, (v[9] + 1) % 8);
   notice = 0;
@@ -196,6 +265,7 @@ void setup() {
   digitalWrite(6, LOW);
   digitalWrite(3, LOW);
   prefs.begin("deskbuddy");
+  idleSeconds = prefs.getUInt("idleSecs", 60);
   msg[8] = prefs.getString("message", "Hello!");
   msg[21] = prefs.getString("remind", "");
   if (prefs.getBytesLength("cfg") == sizeof v) {
@@ -227,6 +297,7 @@ void loop() {
   static uint32_t draw, report, retry;
   touch(now);
   v[18] = NimBLEDevice::getServer()->getConnectedCount() > 0;
+  if (peerResults) monitorBluetooth(now);
   v[25] = WiFi.isConnected();
   if (v[25] != online) {
     online = v[25];
@@ -239,10 +310,8 @@ void loop() {
     WiFi.reconnect();
     retry = now;
   }
-  if (v[0] && v[15] && now - lastFace > 9500) {
-    mood = random(24);
-    lastFace = now;
-  }
+  updateMood(now);
+  checkBattery(now);
   if (v[29] == 1 || v[29] == 3) {
     while (now - tick >= 1000 && v[28] > 0) {
       tick += 1000;

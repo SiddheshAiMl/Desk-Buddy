@@ -12,6 +12,12 @@ small,output,p{color:#b6c5c7;font-size:14px}canvas{image-rendering:pixelated;wid
 <header><h1><b>◕ ◕</b> Desk Buddy</h1><output id=statusText>Connecting…</output></header>
 <main><section id=face><h2>Personality</h2></section><section id=display><h2>Display</h2></section>
 <section id=light><h2>Lighting & music</h2></section><section id=focusBox><h2>Focus & reminders</h2></section>
+<section><h2>Connection names</h2>
+<label>This browser<input id=browserName maxlength=20 placeholder="Auto-detect"></label>
+<button id=nameBrowser>Save browser name</button>
+<label>Paired device<input id=bleName maxlength=20 placeholder="Phone name"></label>
+<button id=nameBle>Label BLE device</button>
+<p>Connect your phone over Bluetooth before naming it. Leave a name blank to restore automatic detection.</p></section>
 <section><h2>Custom eyes</h2><p>Choose up to eight images in animation order. White pixels light up. A saved pack replaces the previous one.</p>
 <input type=file id=files multiple accept="image/*,.hex"><canvas width=32 height=32 id=preview></canvas><button id=save disabled>Use frames</button> <a id=download style="color:#c1f79c">Download pack</a></section></main>
 <script>
@@ -23,6 +29,11 @@ async function post(data,path='/set'){
 }
 const set=(p,x)=>post(new URLSearchParams({[p]:x}));
 async function init(){
+ const hello=()=>post(new URLSearchParams({name:$('browserName').value}),'/hello');
+ try{$('browserName').value=localStorage.getItem('buddyName')||''}catch{}
+ $('nameBrowser').onclick=()=>{try{localStorage.setItem('buddyName',$('browserName').value)}catch{}hello()};
+ $('nameBle').onclick=async()=>{try{await set('bleName',$('bleName').value)}catch{alert('Connect the Bluetooth device first.')}};
+ await hello();
  let state=await (await fetch('/state')).json();
  function add(box,p,title,options,low=0){
  let row=document.createElement('label');row.textContent=title;
@@ -33,12 +44,24 @@ async function init(){
  else{el.placeholder='Type and press Enter';el.maxLength=96}
  if(options)el.value=state[p];
  el.onchange=async()=>{if(!el.reportValidity())return;
- if(p===3){await set(0,0);$('v0').checked=false}
  await set(p,options===1?+el.checked:el.value);if(p===16)document.getElementById('v9').value=el.checked?6:0;if(p===1||p===2)document.getElementById('v38').value=0};
  el.id='v'+p;row.append(el);$(box).append(row)
  }
- add('face',0,'Automatic',1);add('face',15,'Random moods',1);
+ add('face',0,'Automatic',1);add('face',15,'Idle expressions',1);
+ let personality=await (await fetch('/personality')).json();
+ state.idle=personality.seconds;
+ add('face','idle','Idle seconds',900,15);
+ let hint=document.createElement('p');
+ hint.textContent='Automatic mode resumes after the idle delay. Turn it off to hold a face. Tap for happy, double tap for love.';
+ $('face').append(hint);
+ let live=document.createElement('p');$('face').append(live);
  add('face',3,'Expression','Calm Happy Sad Wink Angry Sleep Dizzy Love Curious Serious Tired Surprise Tiny Puzzled Rings Plus Left Right Up Down Worried Glasses Tears Robot'.split(' '));
+ function showMood(info){
+   live.textContent='Current face · '+$('v3').options[info.face].text+
+    (info.percent>=0?' · '+info.percent+'% · '+(info.millivolts/1000).toFixed(2)+' V':'');
+ }
+ showMood(personality);
+ setInterval(async()=>{if(!document.hidden)try{showMood(await (await fetch('/personality')).json())}catch{}},5000);
  add('face',11,'Eyes',['Rounded','Circle','Square','Narrow','Custom']);
  add('face',5,'Animate',1);add('face',13,'Speed',10,1);add('face',14,'Motion pack',20);
  add('display',9,'Page',['Face','Clock','Message','Status','Weather','Timer','Music','Alert']);

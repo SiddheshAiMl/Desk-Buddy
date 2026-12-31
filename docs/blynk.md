@@ -7,7 +7,9 @@ The web dashboard has two rows. On a phone use the responsive local panel, or re
 | Lighting and display | Heart V2 | Multicolour V1 | Page V9 | Brightness V4 |
 | Personality | Automatic V0 | Music V16 | Expression V3 | Speed V13 |
 
-Use steps of one and send sliders on release. Switches use 0 and 1. Selecting a face enables manual mode. Music mode switches to page 6. Turning it off selects page 0.
+Use steps of one and send sliders on release. Switches use 0 and 1. Selecting a face resets the idle delay without switching modes. Music mode switches to page 6. Turning it off selects page 0.
+
+For the [native mobile editor](https://docs.blynk.io/en/blynk.apps/constructor), open Blynk IoT with the same account, tap the wrench, choose Desk Buddy and use + to add the controls above. Add V15 as an Idle faces switch and V27 as a percentage gauge if a MAX17048 is installed. Return to the device view to operate the widgets. The companion APK provides these controls over the LAN independently of Blynk mobile layout.
 
 | Pin | Type and use |
 |---|---|
@@ -24,7 +26,7 @@ Use steps of one and send sliders on release. Switches use 0 and 1. Selecting a 
 | V12 | Integer 0–9 for face decoration |
 | V13 | Integer 1–10 animation speed |
 | V14 | Integer 0–20 motion variations |
-| V15–16 | Random moods and music switches |
+| V15–16 | Idle face sequence (formerly Random Personality) and music switches |
 | V17 | Command 0 idle, 1 play/pause, 2 next, 3 previous, 4 volume up. Hold touch for volume down. |
 | V18 | Bluetooth connection indicator |
 | V19 | Focus minutes 5–120, firmware default 25 |
@@ -33,7 +35,7 @@ Use steps of one and send sliders on release. Switches use 0 and 1. Selecting a 
 | V22 | Reminder interval 1–1440 minutes, default 60 |
 | V23–24 | Temperature in °C (double) and conditions (string) |
 | V25 | Wi-Fi connected indicator. Use Blynk online status for disconnects. |
-| V26–27 | Battery fields unused |
+| V26–27 | V26 reserved for voltage, V27 percentage only with a working MAX17048 |
 | V28–29 | Local seconds remaining and state (0 idle, 1 running, 2 paused, 3 break) |
 | V30–32 | Track, artist, album strings |
 | V33 | 0 stopped, 1 playing, 2 paused |

@@ -37,12 +37,23 @@ public class Main extends Activity {
     setContentView(sc);
     SharedPreferences prefs = getSharedPreferences("device", 0);
     label("Desk Buddy", 30);
+    Button controls = new Button(this);
+    controls.setText("Open dashboard");
+    controls.setOnClickListener(v -> startActivity(new Intent(this, Dashboard.class)));
+    layout.addView(controls);
+    if (b == null && !prefs.getString("key", "").isEmpty())
+      controls.performClick();
     label(
         "Use a trusted Wi-Fi network. Local HTTP sends the device key and metadata without encryption.",
         15);
     EditText ip = input("Device IPv4 address", prefs.getString("ip", ""));
-    EditText key = input("USB key", prefs.getString("key", ""));
+    label(
+        "The USB key is the dashboard password for user buddy. On your PC, send key in Serial Monitor at 115200 baud.",
+        14);
+    EditText key = input("USB key · 24 characters", prefs.getString("key", ""));
     key.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+    label("Name to show on the OLED when this dashboard opens", 15);
+    EditText nickname = input("Phone name", prefs.getString("nickname", android.os.Build.MODEL));
     label(
         "Optional weather · Open-Meteo receives these coordinates every 30 minutes while connected.",
         14);
@@ -72,11 +83,12 @@ public class Main extends Activity {
       prefs.edit()
           .putString("ip", host)
           .putString("key", secret)
+          .putString("nickname", nickname.getText().toString().trim())
           .putString("city", coords.getText().toString().trim())
           .putString("alerts", app.getText().toString().trim())
           .apply();
       new Thread(() -> {
-        boolean ok = post(this, "37=Phone+connected");
+        boolean ok = hello(this);
         runOnUiThread(() -> result.setText(ok ? "Connected" : "Check Wi-Fi, IP and key"));
       }).start();
     });
@@ -89,14 +101,25 @@ public class Main extends Activity {
     open.setOnClickListener(
         v -> startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)));
   }
+  static String encodedName(Context ctx) {
+    String name =
+        ctx.getSharedPreferences("device", 0).getString("nickname", android.os.Build.MODEL);
+    return android.net.Uri.encode(name.isEmpty() ? android.os.Build.MODEL : name);
+  }
+  static boolean hello(Context ctx) {
+    return request(ctx, "/hello", "name=" + encodedName(ctx)) != null;
+  }
   static boolean post(Context ctx, String data) {
+    return request(ctx, "/set", data) != null;
+  }
+  static String request(Context ctx, String path, String data) {
     SharedPreferences prefs = ctx.getSharedPreferences("device", 0);
     String ip = prefs.getString("ip", "");
     if (ip.isEmpty())
-      return false;
+      return null;
     HttpURLConnection c = null;
     try {
-      c = (HttpURLConnection) new URL("http://" + ip + "/set").openConnection();
+      c = (HttpURLConnection) new URL("http://" + ip + path).openConnection();
       c.setInstanceFollowRedirects(false);
       c.setConnectTimeout(2000);
       c.setReadTimeout(2500);
@@ -107,13 +130,20 @@ public class Main extends Activity {
               + Base64.encodeToString(
                   ("buddy:" + prefs.getString("key", "")).getBytes(StandardCharsets.UTF_8),
                   Base64.NO_WRAP));
-      c.setDoOutput(true);
-      try (java.io.OutputStream out = c.getOutputStream()) {
-        out.write(data.getBytes(StandardCharsets.UTF_8));
+      if (data != null) {
+        c.setDoOutput(true);
+        try (java.io.OutputStream out = c.getOutputStream()) {
+          out.write(data.getBytes(StandardCharsets.UTF_8));
+        }
       }
-      return c.getResponseCode() == 200;
+      if (c.getResponseCode() != 200)
+        return null;
+      try (java.io.BufferedReader in = new java.io.BufferedReader(
+               new java.io.InputStreamReader(c.getInputStream(), StandardCharsets.UTF_8))) {
+        return in.readLine();
+      }
     } catch (Exception e) {
-      return false;
+      return null;
     } finally {
       if (c != null)
         c.disconnect();

@@ -7,7 +7,7 @@ $env:Path="$env:JAVA_HOME\bin;$tools;$env:Path"
 Set-Location $PSScriptRoot
 New-Item -ItemType Directory -Force build/classes | Out-Null
 function Check-Result { if ($LASTEXITCODE -ne 0) {throw "Build failed ($LASTEXITCODE)"} }
-javac -source 8 -target 8 -bootclasspath "$jar;$tools\core-lambda-stubs.jar" -d build/classes Main.java Bridge.java
+javac -source 8 -target 8 -bootclasspath "$jar;$tools\core-lambda-stubs.jar" -d build/classes Main.java Bridge.java Dashboard.java
 Check-Result
 jar cf build/app.jar -C build/classes .
 Check-Result

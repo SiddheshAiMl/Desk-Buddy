@@ -19,10 +19,36 @@ void panel() {
     password = buf;
     prefs.putString("key", password);
   }
-  const char* headers[] = {"X-Buddy"};
-  web.collectHeaders(headers, 1);
+  const char* headers[] = {"X-Buddy", "User-Agent"};
+  web.collectHeaders(headers, 2);
+  web.on("/hello", HTTP_POST, [] {
+    if (!authorized()) return;
+    String label = cleanLabel(web.arg("name"));
+    if (!label.length()) {
+      String agent = web.header("User-Agent");
+      label = agent.indexOf("Android") >= 0     ? "Android"
+              : agent.indexOf("iPhone") >= 0    ? "iPhone"
+              : agent.indexOf("iPad") >= 0      ? "iPad"
+              : agent.indexOf("Windows") >= 0   ? "Windows PC"
+              : agent.indexOf("Macintosh") >= 0 ? "Mac"
+                                                : "Web browser";
+    }
+    announce("Dashboard", label);
+    web.send(200, "text/plain", "OK");
+  });
   web.on("/", HTTP_GET, [] {
     if (authorized()) web.send_P(200, "text/html", pageHtml);
+  });
+  web.on("/personality", HTTP_GET, [] {
+    if (!authorized()) return;
+    String json = String("{\"seconds\":") + idleSeconds + ",\"face\":" +
+                  (v[10]  ? 5
+                   : v[0] ? mood
+                          : v[3]) +
+                  ",\"elapsed\":" + ((millis() - lastFace) / 1000UL) +
+                  ",\"millivolts\":" + batteryMv +
+                  ",\"percent\":" + batteryPct + "}";
+    web.send(200, "application/json", json);
   });
   web.on("/state", HTTP_GET, [] {
     if (!authorized()) return;
@@ -37,6 +63,25 @@ void panel() {
     if (!authorized()) return;
     for (int i = 0; i < web.args(); i++) {
       String name = web.argName(i);
+      if (name == "bleName") {
+        if (!v[18]) {
+          web.send(409, "text/plain", "Connect Bluetooth first");
+          return;
+        }
+        labelPeer(web.arg(i));
+        continue;
+      }
+      if (name == "idle") {
+        int seconds = web.arg(i).toInt();
+        if (seconds < 15 || seconds > 900) {
+          web.send(400);
+          return;
+        }
+        idleSeconds = seconds;
+        prefs.putUInt("idleSecs", idleSeconds);
+        respond(0);
+        continue;
+      }
       int p = name.toInt();
       if (name == "cover") {
         String hex = web.arg(i);

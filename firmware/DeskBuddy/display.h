@@ -103,7 +103,7 @@ void face(int f, uint32_t now) {
   }
 }
 void render(uint32_t now) {
-  int f = v[10] ? 5 : int32_t(reaction - now) > 0 ? 1 : v[0] ? mood : v[3];
+  int f = v[10] ? 5 : v[0] ? mood : v[3];
   int lights = v[38];
   bool heart = lights ? lights == 1 || lights == 3
                       : v[2] && (!v[0] || f != 7 || now % 900 < 600);
@@ -116,6 +116,18 @@ void render(uint32_t now) {
   oled.setTextWrap(false);
   oled.setTextColor(1);
   int w = oled.width(), mid = oled.height() / 2;
+  if (showingBanner(now)) {
+    auto& b = banners[firstBanner];
+    oled.drawRoundRect(0, mid - 31, w, 62, 7, 1);
+    lineAt(b.kind, mid - 23);
+    lineAt("Connected", mid - 9);
+    int capacity = w / 6 - 1;
+    lineAt(b.device.substring(0, capacity), mid + 5);
+    if (b.device.length() > capacity)
+      lineAt(b.device.substring(capacity, 2 * capacity), mid + 16);
+    oled.display();
+    return;
+  }
   int page = v[10] ? 0 : int32_t(notice - now) > 0 ? 7 : v[9];
   const char* titles[] = {"",        "CLOCK", "MESSAGE", "STATUS",
                           "WEATHER", "FOCUS", "MUSIC",   "ALERT"};
@@ -146,7 +158,10 @@ void render(uint32_t now) {
     case 3:
       lineAt(online ? WiFi.localIP().toString() : "Offline", mid - 10);
       lineAt(Blynk.connected() ? "Blynk OK" : "No cloud", mid + 3);
-      lineAt(v[18] ? "BLE ready" : "No phone", mid + 16);
+      lineAt(batteryPct >= 0 ? String(batteryPct) + "% " +
+                                   String(batteryMv / 1000.0, 2) + "V"
+                             : String(v[18] ? "BLE ready" : "No phone"),
+             mid + 16);
       break;
     case 4:
       lineAt(msg[23].length() ? msg[23] + " C" : "-- C", mid - 10, 2);
