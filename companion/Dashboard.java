@@ -1,159 +1,139 @@
 package local.deskbuddy;
-
-import android.app.*;
-import android.content.*;
-import android.graphics.*;
+import android.app.Activity;
+import android.content.Intent;
+import android.net.Uri;
 import android.os.Bundle;
-import android.view.*;
+import android.webkit.*;
 import android.widget.*;
+import org.json.JSONObject;
 import java.util.concurrent.*;
-import org.json.*;
 
 public class Dashboard extends Activity {
-  final ExecutorService worker = Executors.newSingleThreadExecutor();
-  LinearLayout root, controls;
-  TextView status;
-  final String[] faces =
-      "Calm Happy Sad Wink Angry Sleep Dizzy Love Curious Serious Tired Surprise Tiny Puzzled Rings Plus Left Right Up Down Worried Glasses Tears Robot"
-          .split(" ");
-  int dp(int n) {
-    return Math.round(n * getResources().getDisplayMetrics().density);
-  }
-  TextView text(LinearLayout parent, String s, int size) {
-    TextView t = new TextView(this);
-    t.setText(s);
-    t.setTextSize(size);
-    t.setTextColor(0xff163f39);
-    t.setPadding(dp(4), dp(10), dp(4), dp(10));
-    parent.addView(t);
-    return t;
-  }
-  Button button(LinearLayout parent, String name, Runnable action) {
-    Button b = new Button(this);
-    b.setText(name);
-    b.setAllCaps(false);
-    b.setTextColor(0xff123f36);
-    b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xffcbeedc));
-    b.setOnClickListener(v -> action.run());
-    parent.addView(b);
-    return b;
-  }
-  LinearLayout row() {
-    LinearLayout pair = new LinearLayout(this);
-    pair.setOrientation(0);
-    controls.addView(pair);
-    return pair;
-  }
-  void half(Button b) {
-    b.setLayoutParams(new LinearLayout.LayoutParams(0, dp(58), 1));
-  }
-  void toggle(LinearLayout pair, String title, JSONArray state, int pin) {
-    boolean on = state.optInt(pin) == 1;
-    Button b =
-        button(pair, title + (on ? " · On" : " · Off"), () -> load(pin + "=" + (on ? 0 : 1)));
-    half(b);
-    if (!on)
-      b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0xffe4e9e6));
-  }
-  void slider(String name, String pin, int value, int low, int high) {
-    TextView title = text(controls, name + "  " + value, 15);
-    SeekBar bar = new SeekBar(this);
-    bar.setMin(low);
-    bar.setMax(high);
-    bar.setProgress(value);
-    bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-      public void onProgressChanged(SeekBar b, int n, boolean user) {
-        title.setText(name + "  " + n);
+  final ExecutorService io = Executors.newSingleThreadExecutor();
+  WebView web;
+  ValueCallback<Uri[]> files;
+  String export;
+  public void onCreate(Bundle state) {
+    super.onCreate(state);
+    getWindow().getDecorView().setSystemUiVisibility(0x2010);
+    web = new WebView(this);
+    FrameLayout frame = new FrameLayout(this);
+    frame.setBackgroundColor(0xfffff9f3);
+    frame.setFitsSystemWindows(true);
+    frame.addView(web);
+    setContentView(frame);
+    web.setBackgroundColor(0xfffff9f3);
+    WebSettings settings = web.getSettings();
+    settings.setAllowFileAccess(false);
+    settings.setDomStorageEnabled(true);
+    settings.setJavaScriptEnabled(true);
+    web.setWebViewClient(new WebViewClient() {
+      @Override
+      public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest r) {
+        return true;
       }
-      public void onStartTrackingTouch(SeekBar b) {}
-      public void onStopTrackingTouch(SeekBar b) {
-        load(pin + "=" + b.getProgress());
+      @Override
+      public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest r) {
+        Uri uri = r.getUrl();
+        if ("https".equals(uri.getScheme())
+            && ("api.open-meteo.com".equals(uri.getHost())
+                || "geocoding-api.open-meteo.com".equals(uri.getHost())))
+          return null;
+        if ("content".equals(uri.getScheme()) || "data".equals(uri.getScheme()))
+          return null;
+        return new WebResourceResponse("text/plain", "utf-8", null);
       }
     });
-    controls.addView(bar);
-  }
-  void pick(String title, String[] options, int selected, int pin) {
-    button(controls, title + " · " + options[selected],
-        ()
-            -> new AlertDialog.Builder(this)
-                   .setTitle(title)
-                   .setSingleChoiceItems(options, selected,
-                       (dialog, i) -> {
-                         dialog.dismiss();
-                         load(pin + "=" + i);
-                       })
-                   .show());
-  }
-  void show(JSONArray state, JSONObject info) {
-    if (isDestroyed())
-      return;
-    status.setText("Connected · " + faces[info.optInt("face")]
-        + (info.optInt("percent", -1) < 0 ? "" : " · " + info.optInt("percent") + "% battery"));
-    controls.removeAllViews();
-    LinearLayout modes = row();
-    toggle(modes, "Automatic", state, 0);
-    toggle(modes, "Idle faces", state, 15);
-    button(controls, "One minute between idle faces", () -> load("0=1&15=1&idle=60&9=0&10=0&39=1"));
-    slider("Idle seconds", "idle", info.optInt("seconds", 60), 15, 900);
-    pick("Expression", faces, info.optInt("face"), 3);
-    pick("Screen",
-        new String[] {"Face", "Clock", "Message", "Status", "Weather", "Timer", "Music", "Alert"},
-        state.optInt(9), 9);
-    LinearLayout lights = row();
-    toggle(lights, "Heart", state, 2);
-    toggle(lights, "LED", state, 1);
-    LinearLayout extras = row();
-    toggle(extras, "Music", state, 16);
-    toggle(extras, "Sleep", state, 10);
-    slider("Brightness", "4", state.optInt(4), 1, 255);
-    slider("Animation speed", "13", state.optInt(13), 1, 10);
-    if (state.optInt(18) == 1)
-      button(controls, "Use my phone name for connected BLE device",
-          () -> load("bleName=" + Main.encodedName(this)));
-    text(controls,
-        "Changes sync to your linked Blynk device over Wi-Fi. Tap Refresh to see the latest face.",
-        14);
-  }
-  void load(String data) {
-    status.setText("Connecting…");
-    worker.execute(() -> {
-      try {
-        if (data != null && !Main.post(this, data))
-          throw new Exception();
-        JSONArray state = new JSONArray(Main.request(this, "/state", null));
-        JSONObject info = new JSONObject(Main.request(this, "/personality", null));
-        runOnUiThread(() -> show(state, info));
-      } catch (Exception e) {
-        runOnUiThread(() -> status.setText("Offline · check Wi-Fi, IP, key and firmware"));
+    web.setWebChromeClient(new WebChromeClient() {
+      @Override
+      public boolean onShowFileChooser(
+          WebView w, ValueCallback<Uri[]> result, FileChooserParams p) {
+        if (files != null)
+          files.onReceiveValue(null);
+        files = result;
+        startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
+                                   .addCategory(Intent.CATEGORY_OPENABLE)
+                                   .setType("*/*")
+                                   .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true),
+            12);
+        return true;
       }
     });
-  }
-  public void onCreate(Bundle b) {
-    super.onCreate(b);
-    ScrollView scroll = new ScrollView(this);
-    root = new LinearLayout(this);
-    root.setOrientation(1);
-    root.setBackgroundColor(0xfff7faf6);
-    root.setPadding(dp(18), dp(42), dp(18), dp(48));
-    scroll.addView(root);
-    setContentView(scroll);
-    text(root, "Desk Buddy", 28).setTypeface(Typeface.DEFAULT_BOLD);
-    status = text(root, "Connecting…", 16);
-    LinearLayout actions = new LinearLayout(this);
-    root.addView(actions);
-    half(button(actions, "Refresh", () -> load(null)));
-    half(button(actions, "Connection settings", this::finish));
-    controls = new LinearLayout(this);
-    controls.setOrientation(1);
-    root.addView(controls);
+    web.addJavascriptInterface(new Panel(), "Buddy");
+    try (java.util.Scanner in = new java.util.Scanner(getAssets().open("index.html"), "UTF-8")) {
+      web.loadDataWithBaseURL(
+          "https://deskbuddy.invalid/", in.useDelimiter("\\A").next(), "text/html", "UTF-8", null);
+    } catch (Exception e) {
+      throw new IllegalStateException(e);
+    }
   }
   public void onStart() {
     super.onStart();
-    worker.execute(() -> Main.hello(this));
-    load(null);
+    new Thread(() -> Weather.sync(this)).start();
+  }
+  public class Panel {
+    @JavascriptInterface
+    public void call(int id, String path, String data) {
+      if (!path.matches("/(hello|state|personality|frames|set)") || io.isShutdown())
+        return;
+      io.execute(() -> {
+        String answer = Main.request(Dashboard.this, path, data);
+        if (answer != null && path.equals("/state"))
+          Widgets.onSnapshot(Dashboard.this, answer);
+        runOnUiThread(() -> {
+          if (!isDestroyed())
+            web.evaluateJavascript("window.finishRequest(" + id + ","
+                    + (answer == null ? "null" : JSONObject.quote(answer)) + ")",
+                null);
+        });
+      });
+    }
+    @JavascriptInterface
+    public String nickname() {
+      return getSharedPreferences("device", 0).getString("nickname", android.os.Build.MODEL);
+    }
+    @JavascriptInterface
+    public void settings() {
+      runOnUiThread(
+          () -> startActivity(new Intent(Dashboard.this, Main.class).putExtra("settings", true)));
+    }
+    @JavascriptInterface
+    public void save(String data) {
+      if (!data.matches("([0-9a-fA-F]{256}){1,8}"))
+        return;
+      export = data;
+      runOnUiThread(()
+                        -> startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT)
+                                                      .setType("text/plain")
+                                                      .putExtra(Intent.EXTRA_TITLE, "eyes.hex"),
+                            13));
+    }
+  }
+  protected void onActivityResult(int request, int result, Intent data) {
+    super.onActivityResult(request, result, data);
+    if (request == 12 && files != null) {
+      Uri[] selected = null;
+      if (result == RESULT_OK && data != null) {
+        android.content.ClipData clip = data.getClipData();
+        if (clip != null) {
+          selected = new Uri[Math.min(8, clip.getItemCount())];
+          for (int i = 0; i < selected.length; i++) selected[i] = clip.getItemAt(i).getUri();
+        } else if (data.getData() != null)
+          selected = new Uri[] {data.getData()};
+      }
+      files.onReceiveValue(selected);
+      files = null;
+    }
+    if (request == 13 && result == RESULT_OK && data != null && export != null)
+      try (java.io.OutputStream out = getContentResolver().openOutputStream(data.getData())) {
+        out.write(export.getBytes("UTF-8"));
+      } catch (Exception e) {
+        Toast.makeText(this, "Couldn't save pack", Toast.LENGTH_SHORT).show();
+      }
   }
   public void onDestroy() {
-    worker.shutdownNow();
+    io.shutdownNow();
+    web.destroy();
     super.onDestroy();
   }
 }

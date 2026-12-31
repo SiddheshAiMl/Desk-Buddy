@@ -34,7 +34,7 @@ public class Bridge extends NotificationListenerService {
       }
     return hex.toString();
   }
-  long weather;
+
   static String enc(String s) throws Exception {
     return URLEncoder.encode(s == null ? "" : s, "UTF-8");
   }
@@ -107,36 +107,6 @@ public class Bridge extends NotificationListenerService {
             lastFull = SystemClock.elapsedRealtime();
         } else
           last = "";
-      }
-    } catch (Exception ignored) {
-    }
-    if (SystemClock.elapsedRealtime() < weather)
-      return;
-    String city = getSharedPreferences("device", 0).getString("city", "");
-    if (!city.matches("-?[0-9]+(\\.[0-9]+)?,-?[0-9]+(\\.[0-9]+)?"))
-      return;
-    weather = SystemClock.elapsedRealtime() + 1800000;
-    try {
-      String[] parts = city.split(",");
-      URLConnection conn = new URL("https://api.open-meteo.com/v1/forecast?latitude=" + parts[0]
-          + "&longitude=" + parts[1] + "&current=temperature_2m,weather_code")
-                               .openConnection();
-      conn.setConnectTimeout(3500);
-      conn.setReadTimeout(3500);
-      try (java.util.Scanner scanner = new java.util.Scanner(conn.getInputStream(), "UTF-8")) {
-        JSONObject current =
-            new JSONObject(scanner.useDelimiter("\\A").next()).getJSONObject("current");
-        int code = current.getInt("weather_code");
-        String summary = code == 0 ? "Clear"
-            : code <= 3            ? "Cloudy"
-            : code <= 48           ? "Fog"
-            : code < 60            ? "Drizzle"
-            : code < 70            ? "Rain"
-            : code < 80            ? "Snow"
-            : code < 85            ? "Showers"
-            : code < 90            ? "Snow"
-                                   : "Storm";
-        Main.post(this, "23=" + current.getDouble("temperature_2m") + "&24=" + summary);
       }
     } catch (Exception ignored) {
     }

@@ -6,6 +6,9 @@ secrets.h
 **/secrets.h
 *.pem
 *.key
+*.jks
+*.keystore
+Device-login.txt
 # Build outputs
 .pio/
 build/

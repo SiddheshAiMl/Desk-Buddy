@@ -1,4 +1,5 @@
 package local.deskbuddy;
+
 import android.app.Activity;
 import android.os.Bundle;
 import android.content.*;
@@ -8,128 +9,181 @@ import android.text.InputType;
 import java.net.*;
 import java.nio.charset.StandardCharsets;
 import android.util.Base64;
+import android.graphics.drawable.GradientDrawable;
 
 public class Main extends Activity {
-  LinearLayout layout;
+  LinearLayout root;
+  int dp(int n) {
+    return Math.round(n * getResources().getDisplayMetrics().density);
+  }
+  void decorate(TextView view, int bg, int fg) {
+    GradientDrawable shape = new GradientDrawable();
+    shape.setColor(bg);
+    shape.setCornerRadius(dp(18));
+    view.setBackground(shape);
+    view.setTextColor(fg);
+    view.setPadding(dp(16), dp(13), dp(16), dp(13));
+    LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+    lp.bottomMargin = dp(10);
+    root.addView(view, lp);
+  }
   EditText input(String hint, String initial) {
     EditText e = new EditText(this);
     e.setHint(hint);
-    e.setSingleLine(true);
     e.setText(initial);
-    layout.addView(e);
+    e.setSingleLine(true);
+    e.setHintTextColor(0xff756782);
+    decorate(e, 0xffffffff, 0xff382e4b);
     return e;
   }
-  TextView label(String text, int size) {
-    TextView t = new TextView(this);
-    t.setText(text);
-    t.setTextSize(size);
-    t.setPadding(0, 24, 0, 16);
-    layout.addView(t);
-    return t;
+  TextView label(String s, int size) {
+    TextView v = new TextView(this);
+    v.setText(s);
+    v.setTextSize(size);
+    v.setTextColor(0xff382e4b);
+    v.setPadding(0, dp(6), 0, dp(12));
+    root.addView(v);
+    return v;
   }
-  public void onCreate(Bundle b) {
-    super.onCreate(b);
-    ScrollView sc = new ScrollView(this);
-    layout = new LinearLayout(this);
-    layout.setOrientation(1);
-    layout.setPadding(48, 96, 48, 80);
-    sc.addView(layout);
-    setContentView(sc);
+  Button button(String title, boolean primary) {
+    Button b = new Button(this);
+    b.setAllCaps(false);
+    b.setText(title);
+    decorate(b, primary ? 0xff382e4b : 0xffe7def9, primary ? 0xffffffff : 0xff382e4b);
+    return b;
+  }
+  public void onCreate(Bundle state) {
+    super.onCreate(state);
+    getWindow().getDecorView().setSystemUiVisibility(0x2010);
     SharedPreferences prefs = getSharedPreferences("device", 0);
-    label("Desk Buddy", 30);
-    Button controls = new Button(this);
-    controls.setText("Open dashboard");
-    controls.setOnClickListener(v -> startActivity(new Intent(this, Dashboard.class)));
-    layout.addView(controls);
-    if (b == null && !prefs.getString("key", "").isEmpty())
-      controls.performClick();
+    boolean saved = !prefs.getString("key", "").isEmpty();
+    if (saved)
+      Weather.schedule(this);
+    if (state == null && saved && !getIntent().getBooleanExtra("settings", false)) {
+      open();
+      return;
+    }
+    ScrollView sc = new ScrollView(this);
+    sc.setBackgroundColor(0xfffff9f3);
+    root = new LinearLayout(this);
+    root.setOrientation(1);
+    root.setPadding(dp(22), dp(44), dp(22), dp(50));
+    sc.addView(root);
+    setContentView(sc);
+    TextView heading = label("Desk Buddy", 26);
+    heading.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+    android.graphics.drawable.Drawable bunny = getDrawable(R.drawable.bunny);
+    bunny.setBounds(0, 0, dp(58), dp(58));
+    heading.setCompoundDrawables(bunny, null, null, null);
+    heading.setCompoundDrawablePadding(dp(14));
+    heading.setGravity(android.view.Gravity.CENTER_VERTICAL);
+    if (saved) {
+      button("Back to dashboard", true).setOnClickListener(v -> open());
+      label("Home screen", 19);
+      button("Add focus timer", false).setOnClickListener(v -> pinWidget(Widgets.Focus.class));
+      button("Add wake, sleep & music", false).setOnClickListener(v -> pinWidget(Widgets.class));
+    }
+    label(saved ? "Your connection" : "Let’s pair up", 22);
     label(
-        "Use a trusted Wi-Fi network. Local HTTP sends the device key and metadata without encryption.",
+        "Use the same trusted Wi-Fi. Tap the sensor five times quickly and enter the six digits shown on the OLED. The code lasts one minute.",
         15);
-    EditText ip = input("Device IPv4 address", prefs.getString("ip", ""));
+    EditText code = input(saved ? "Leave blank to keep pairing" : "Pairing code", "");
+    code.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+    TextView result = label("", 14);
+    Button pair = button(saved ? "Save & reconnect" : "Pair my buddy", true);
+    label("Device address", 15);
+    EditText host = input("deskbuddy.local", prefs.getString("ip", "deskbuddy.local"));
+    label("If discovery fails, use the IP on the OLED Status page. Local HTTP is unencrypted.", 14);
+    label("Name shown on the OLED", 15);
+    EditText name = input("Phone name", prefs.getString("nickname", android.os.Build.MODEL));
+    label("Optional notification titles", 18);
+    EditText app = input("Android package name", prefs.getString("alerts", ""));
     label(
-        "The USB key is the dashboard password for user buddy. On your PC, send key in Serial Monitor at 115200 baud.",
+        "Leave blank for none. Notification access lets the companion read notifications and media sessions. Track details sync to Blynk. Weather works independently.",
         14);
-    EditText key = input("USB key · 24 characters", prefs.getString("key", ""));
-    key.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
-    label("Name to show on the OLED when this dashboard opens", 15);
-    EditText nickname = input("Phone name", prefs.getString("nickname", android.os.Build.MODEL));
-    label(
-        "Optional weather · Open-Meteo receives these coordinates every 30 minutes while connected.",
-        14);
-    EditText coords = input("City latitude,longitude", prefs.getString("city", ""));
-    label(
-        "Optional alerts · enter one Android package name to show its notification titles. Leave blank for none.",
-        14);
-    EditText app = input("Package name", prefs.getString("alerts", ""));
-    Button save = new Button(this);
-    save.setText("Save and test");
-    layout.addView(save);
-    TextView result = label("", 15);
-    save.setOnClickListener(view -> {
-      String host = ip.getText().toString().trim(), secret = key.getText().toString().trim();
-      if (!host.matches("[0-9]{1,3}(\\.[0-9]{1,3}){3}") || !secret.matches("[a-f0-9]{24}")) {
-        result.setText("Check address and key");
+    button("Notification access", false)
+        .setOnClickListener(
+            v -> startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)));
+    pair.setOnClickListener(v -> {
+      String address = host.getText().toString().trim(), pin = code.getText().toString().trim();
+      String nickname = name.getText().toString().trim(), alerts = app.getText().toString().trim();
+      if (address.isEmpty())
+        address = "deskbuddy.local";
+      final String target = address;
+      boolean reuse = saved && pin.isEmpty() && target.equals(prefs.getString("ip", ""));
+      if (!reuse && !pin.matches("[0-9]{6}")) {
+        result.setText("Enter a fresh six-digit code.");
         return;
       }
-      try {
-        if (!InetAddress.getByName(host).isSiteLocalAddress()) {
-          result.setText("Use a private LAN address");
-          return;
-        }
-      } catch (Exception ex) {
-        return;
-      }
-      prefs.edit()
-          .putString("ip", host)
-          .putString("key", secret)
-          .putString("nickname", nickname.getText().toString().trim())
-          .putString("city", coords.getText().toString().trim())
-          .putString("alerts", app.getText().toString().trim())
-          .apply();
+      pair.setEnabled(false);
+      result.setText("Looking for Desk Buddy…");
       new Thread(() -> {
-        boolean ok = hello(this);
-        runOnUiThread(() -> result.setText(ok ? "Connected" : "Check Wi-Fi, IP and key"));
+        String key = reuse ? prefs.getString("key", "")
+                           : connect(target, "", "/pair", "code=" + pin + "&app=1");
+        boolean ok = key != null && key.matches("[a-f0-9]{24}")
+            && connect(target, key, "/state", null) != null;
+        if (ok) {
+          prefs.edit()
+              .putString("ip", target)
+              .putString("key", key)
+              .putString("nickname", nickname)
+              .putString("alerts", alerts)
+              .apply();
+          Weather.schedule(this);
+        }
+        runOnUiThread(() -> {
+          pair.setEnabled(true);
+          if (ok)
+            open();
+          else
+            result.setText("Check the address and Wi-Fi. Tap five times for a new code.");
+        });
       }).start();
     });
-    label(
-        "Notification access allows Android to share active media sessions. Track metadata goes to your device and its linked Blynk account. Revoke access to stop.",
-        15);
-    Button open = new Button(this);
-    open.setText("Notification access");
-    layout.addView(open);
-    open.setOnClickListener(
-        v -> startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)));
   }
-  static String encodedName(Context ctx) {
-    String name =
-        ctx.getSharedPreferences("device", 0).getString("nickname", android.os.Build.MODEL);
-    return android.net.Uri.encode(name.isEmpty() ? android.os.Build.MODEL : name);
+  void open() {
+    startActivity(new Intent(this, Dashboard.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP));
+    finish();
   }
-  static boolean hello(Context ctx) {
-    return request(ctx, "/hello", "name=" + encodedName(ctx)) != null;
+  void pinWidget(Class<?> provider) {
+    android.appwidget.AppWidgetManager manager =
+        android.appwidget.AppWidgetManager.getInstance(this);
+    if (!manager.isRequestPinAppWidgetSupported()
+        || !manager.requestPinAppWidget(new ComponentName(this, provider), null, null))
+      Toast
+          .makeText(this, "Long press your home screen and choose Widgets → Desk Buddy",
+              Toast.LENGTH_LONG)
+          .show();
   }
-  static boolean post(Context ctx, String data) {
-    return request(ctx, "/set", data) != null;
+  static boolean post(Context c, String data) {
+    return request(c, "/set", data) != null;
   }
   static String request(Context ctx, String path, String data) {
     SharedPreferences prefs = ctx.getSharedPreferences("device", 0);
-    String ip = prefs.getString("ip", "");
-    if (ip.isEmpty())
-      return null;
+    return connect(prefs.getString("ip", ""), prefs.getString("key", ""), path, data);
+  }
+  static String connect(String host, String key, String path, String data) {
     HttpURLConnection c = null;
     try {
-      c = (HttpURLConnection) new URL("http://" + ip + path).openConnection();
+      if (!host.equals("deskbuddy.local") && !host.matches("[0-9]{1,3}(\\.[0-9]{1,3}){3}"))
+        return null;
+      InetAddress ip = InetAddress.getByName(host);
+      if (!ip.isSiteLocalAddress() || !(ip instanceof Inet4Address))
+        return null;
+      c = (HttpURLConnection) new URL("http://" + ip.getHostAddress() + path)
+              .openConnection(Proxy.NO_PROXY);
       c.setInstanceFollowRedirects(false);
-      c.setConnectTimeout(2000);
-      c.setReadTimeout(2500);
+      c.setUseCaches(false);
+      c.setConnectTimeout(2500);
+      c.setReadTimeout(4000);
       c.setRequestProperty("X-Buddy", "1");
-      c.setRequestProperty("Content-Type", "application/x-www-form-urlencoded");
-      c.setRequestProperty("Authorization",
-          "Basic "
-              + Base64.encodeToString(
-                  ("buddy:" + prefs.getString("key", "")).getBytes(StandardCharsets.UTF_8),
-                  Base64.NO_WRAP));
+      c.setRequestProperty("Content-Type",
+          path.equals("/frames") ? "text/plain" : "application/x-www-form-urlencoded");
+      if (!key.isEmpty())
+        c.setRequestProperty("Authorization",
+            "Basic "
+                + Base64.encodeToString(
+                    ("buddy:" + key).getBytes(StandardCharsets.UTF_8), Base64.NO_WRAP));
       if (data != null) {
         c.setDoOutput(true);
         try (java.io.OutputStream out = c.getOutputStream()) {
