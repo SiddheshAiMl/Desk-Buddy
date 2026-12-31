@@ -15,14 +15,14 @@ public class Dashboard extends Activity {
   String export;
   public void onCreate(Bundle state) {
     super.onCreate(state);
-    getWindow().getDecorView().setSystemUiVisibility(0x2010);
+    getWindow().getDecorView().setSystemUiVisibility(0);
     web = new WebView(this);
     FrameLayout frame = new FrameLayout(this);
-    frame.setBackgroundColor(0xfffff9f3);
+    frame.setBackgroundColor(0xff09111d);
     frame.setFitsSystemWindows(true);
     frame.addView(web);
     setContentView(frame);
-    web.setBackgroundColor(0xfffff9f3);
+    web.setBackgroundColor(0xff09111d);
     WebSettings settings = web.getSettings();
     settings.setAllowFileAccess(false);
     settings.setDomStorageEnabled(true);
@@ -54,7 +54,7 @@ public class Dashboard extends Activity {
         startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
                                    .addCategory(Intent.CATEGORY_OPENABLE)
                                    .setType("*/*")
-                                   .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true),
+                                   .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, p.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE),
             12);
         return true;
       }
@@ -74,7 +74,7 @@ public class Dashboard extends Activity {
   public class Panel {
     @JavascriptInterface
     public void call(int id, String path, String data) {
-      if (!path.matches("/(hello|state|personality|frames|set)") || io.isShutdown())
+      if (!path.matches("/(hello|state|personality|frames|set|update)") || io.isShutdown())
         return;
       io.execute(() -> {
         String answer = Main.request(Dashboard.this, path, data);

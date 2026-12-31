@@ -1,92 +1,124 @@
 const char pageHtml[] PROGMEM=R"HTML(<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#fff9f3"><title>Desk Buddy</title>
+<meta name="theme-color" content="#09111d"><title>Desk Buddy</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-:root{--ink:#382e4b;--paper:#fff9f3;--berry:#854467;--pink:#ffd9e6;--line:#ede3e4;--mint:#c8f0df}
+:root{--ink:#edf6ff;--paper:#09111d;color-scheme:dark;--line:#26394c;--mint:#65e4c2}
 body{margin:auto;background:var(--paper);color:var(--ink);font:16px/1.4 system-ui,sans-serif;max-width:740px;padding:18px 16px 124px}
 h1,h2,h3,p{margin:0}h1{font-size:24px;letter-spacing:-1px}h2{letter-spacing:-.7px;font-size:21px}h3{font-size:16px}
 header,.row,label,.pair,nav{display:flex;align-items:center;justify-content:space-between;gap:10px}
-header{padding:5px 3px 18px}header span{font-size:12px;font-weight:700;color:#685c77}#dot:before{content:"";display:inline-block;border-radius:10px;width:9px;height:9px;background:#ed906f;margin-right:6px}#dot.ok:before{background:#32a879}
-small,p{font-size:14px;color:#756782}p{margin:6px 0 12px}
-button,input,select{min-width:0;font:inherit;color:inherit;border:0;border-radius:16px;min-height:48px;padding:10px 13px;background:#f4eff8}
+header{padding:5px 3px 18px}header span{font-size:12px;font-weight:700;color:#a6c4d9}#dot:before{content:"";display:inline-block;border-radius:10px;width:9px;height:9px;background:#ed906f;margin-right:6px}#dot.ok:before{background:#32a879}
+small,p{font-size:14px;color:#afc5d9}p{margin:6px 0 12px}
+button,input,select{min-width:0;font:inherit;color:inherit;border:0;border-radius:13px;min-height:48px;padding:10px 13px;background:#23374c}
 button{cursor:pointer;font-weight:700;transition:transform .15s}button:active{transform:scale(.96)}button:disabled{opacity:.55}
-input,select{max-width:55%}input[type=range]{padding:0;accent-color:#a85b83;width:46%}input[type=checkbox]{appearance:none;width:48px;height:28px;min-height:28px;border-radius:22px;background:#e2dce8;padding:4px}input[type=checkbox]:before{content:"";display:block;background:white;width:20px;height:20px;border-radius:50%;box-shadow:0 1px 3px #35213c24;transition:.2s}input:checked{background:#7a579d}input:checked:before{transform:translateX(20px)}
+input,select{max-width:55%}input[type=range]{padding:0;accent-color:#65e4c2;width:46%}input[type=checkbox]{appearance:none;width:48px;height:28px;min-height:28px;border-radius:22px;background:#405269;padding:4px}input[type=checkbox]:before{content:"";display:block;background:white;width:20px;height:20px;border-radius:50%;box-shadow:0 1px 3px #35213c24;transition:.2s}input:checked{background:#16a989}input:checked:before{transform:translateX(20px)}
 label{min-height:58px;padding:6px 0;font-size:15px;font-weight:550}label+label{border-top:1px solid var(--line)}
-section,article{background:white;border:1px solid var(--line);border-radius:26px;margin-bottom:14px;padding:18px;box-shadow:0 4px 0 #53395708}
-section h2{margin-bottom:9px}.primary{background:var(--ink);color:white}.rose{background:var(--pink)}.full{width:100%;margin-top:10px}
+section,article{background:#111f30;border:1px solid var(--line);border-radius:20px;margin-bottom:14px;padding:18px;box-shadow:0 4px 0 #53395708}
+section h2{margin-bottom:9px}.primary{background:var(--mint);color:#072022}.full{width:100%;margin-top:10px}
 .pair>*{flex:1}.pair{align-items:stretch;margin:10px 0}.pair article{margin:0;min-width:0;padding:15px;border:none}
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-#sky{background:linear-gradient(#dbd7ff,#ffe2e3 76%);position:relative;overflow:hidden;border-radius:30px;margin-bottom:14px;min-height:246px}
-#sky svg{display:block;width:100%;height:235px;margin-top:28px}
+#sky{background:linear-gradient(155deg,#143253,#244870 53%,#288f9d);position:relative;overflow:hidden;border-radius:22px;margin-bottom:14px;min-height:246px}
+#sky svg{display:block;width:100%;height:235px;margin-top:39px}
 #sky h2{position:absolute;left:20px;top:19px;font-size:25px}
-#sky small{position:absolute;left:21px;top:54px;color:#615577}
+#sky small{position:absolute;left:21px;top:54px;color:#c1e2ff}
 #pet{transform-origin:200px 181px;animation:breathe 4s ease-in-out infinite}
-#eyes{transform-origin:200px 134px;animation:blink 5s infinite}
+#eyes{transform-origin:200px 125px;animation:blink 5s infinite}
 @keyframes breathe{50%{transform:translateY(-4px) scaleY(1.02)}}@keyframes blink{0%,44%,48%,100%{transform:scaleY(1)}46%{transform:scaleY(.08)}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
-nav{position:fixed;bottom:max(12px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:#fff;width:min(94%,560px);padding:7px;border:1px solid var(--line);border-radius:25px;box-shadow:0 6px 30px #34234724;gap:2px;z-index:4}
-nav button{flex:1;font-size:11px;padding:7px 2px;background:white;color:#766880}
+nav{position:fixed;bottom:max(12px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:#101e30;width:min(94%,560px);padding:7px;border:1px solid var(--line);border-radius:25px;box-shadow:0 6px 30px #34234724;gap:2px;z-index:4}
+nav button{flex:1;font-size:11px;padding:7px 2px;background:transparent;color:#a7c2d9}
 nav svg{width:23px;height:23px;display:block;margin:auto auto 4px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-nav button.on{background:#ede6ff;color:#503879}button.on{background:var(--mint)}
-#toast{position:fixed;bottom:105px;left:50%;transform:translateX(-50%);padding:12px 18px;border-radius:16px;background:var(--ink);color:white;width:max-content;max-width:90%;z-index:5}
+nav button.on{background:#1a3d45;color:#69f0c7}button.on{background:var(--mint);color:#072022}
+#toast{position:fixed;bottom:105px;left:50%;transform:translateX(-50%);padding:12px 18px;border-radius:13px;background:var(--mint);color:#072022;width:max-content;max-width:90%;z-index:5}
 #time{font-size:clamp(48px,14vw,74px);font-weight:750;letter-spacing:-3px;font-variant-numeric:tabular-nums}
-#focusHero{text-align:center;background:#ffe4dc;padding:26px 18px}progress{width:88%;height:12px;accent-color:#864b72}
+#focusHero{text-align:center;background:#163648;padding:26px 18px}progress{width:88%;height:12px;accent-color:#65e4c2}
 #temp,#miniTime{display:block;font-size:27px;letter-spacing:-1px;margin:7px 0}
-#preview{width:100px;image-rendering:pixelated;background:var(--ink);border-radius:12px}
+#preview{width:100px;image-rendering:pixelated;background:#000;border-radius:12px}
 #pages button{font-size:14px}#pages{grid-template-columns:repeat(2,1fr)}
 @media(min-width:530px){#pages{grid-template-columns:repeat(4,1fr)}body{padding:28px 25px 130px}#sky svg{height:300px}}
 [hidden]{display:none!important}.wide{width:100%;max-width:none}.sub{font-size:13px}.clip{overflow-wrap:anywhere}
+#emoji{display:grid;grid-template-columns:repeat(6,1fr);gap:5px;margin:12px 0}#emoji button{font-size:22px;padding:2px}
+#pages button{display:flex;align-items:center;gap:9px;text-align:left}
+#pages button span{font-size:19px}
+summary{font-weight:700;cursor:pointer;padding:9px 0}
+#sky svg{height:auto;max-height:292px}
+#sky{min-height:0}
+#sky h2{top:14px}#sky small{top:47px}
+#temp,#miniTime{color:#75f1d0}
+#system{font:600 12px monospace;color:#72eaca;letter-spacing:.6px;margin:0 2px 14px}
+#miniTime,#time,#temp{font-family:monospace}
+.pair article button{background:#ffffff12;font-size:14px}
+.pair article small{display:block;min-height:22px}
 </style></head><body>
-<header><h1>Desk Buddy<span style="color:#db6485;font-size:22px"> ♥</span></h1><span id="dot">Connecting</span></header>
+<header><h1>Desk Buddy</h1><span id="dot">Connecting</span></header>
 <main id="Home">
-<div id="sky"><h2 id="greet">Hello, friend</h2><small id="mood">Waking up…</small>
-<svg viewBox="0 0 400 240" aria-label="A little rosy-cheeked bunny in a meadow" role="img">
-<defs><g id="star"><path d="M0 -10Q1 -1 9 0Q1 1 0 10Q-1 1-9 0Q-1-1 0-10" fill="#fffcdd"/></g>
-<g id="flower" fill="#fff9ef"><circle cx="-5" r="5"/><circle cy="-5" r="5"/><circle cx="5" r="5"/><circle cy="5" r="5"/><circle r="4" fill="#fcb566"/></g></defs>
-<circle cx="333" cy="46" r="24" fill="#ffe990"/>
-<path d="M-80 124Q-76 104-43 109Q-15 63 13 101Q57 95 59 124M284 75Q283 59 302 60Q324 26 347 57Q380 52 383 75" fill="#fffaf2"/>
-<use href="#star" x="101" y="84"/><use href="#star" x="280" y="112"/><use href="#star" x="252" y="29"/>
-<path d="M-400 188Q-100 100 103 169T560 132V250H-400" fill="#bfcbe6"/>
-<path d="M-400 223Q-40 120 179 190T740 106V250H-400" fill="#a4d9bf"/>
-<path d="M-400 235Q120 200 249 182T740 199V250H-400" fill="#c8eac3"/>
-<ellipse cx="200" cy="206" rx="87" ry="10" fill="#99c9a6"/>
-<g id="pet" fill="#fffaf1" stroke="#49364b" stroke-width="4" stroke-linecap="round">
-<path d="M153 178Q134 211 161 208H240Q267 207 247 176" />
-<path d="M156 91C120 30 159 15 183 79Q200 76 218 79C237 14 281 30 244 92C305 149 262 187 201 185C117 186 113 131 156 91Z"/>
-<path d="M154 54L164 75M247 54L237 75" stroke="#ffbac8" stroke-width="9"/>
-<g stroke="none" fill="#ffb3bf"><ellipse cx="153" cy="146" rx="12" ry="7"/><ellipse cx="247" cy="146" rx="12" ry="7"/></g>
-<g id="eyes" fill="#423047" stroke="none"><ellipse cx="171" cy="134" rx="7" ry="11"/><ellipse cx="229" cy="134" rx="7" ry="11"/><g fill="white"><circle cx="173" cy="130" r="2.6"/><circle cx="231" cy="130" r="2.6"/></g></g>
-<path id="smile" d="M190 147Q195 153 200 146Q205 153 210 147" fill="none" stroke-width="3"/>
-<path d="M162 194Q151 170 177 179M238 194Q249 170 223 179" />
-<path fill="#ff7998" stroke-width="3" d="M200 204L181 187C168 172 193 165 200 178C210 163 232 175 219 187Z"/>
-</g><use href="#flower" x="64" y="184"/><use href="#flower" x="305" y="204"/><use href="#flower" x="360" y="181"/><use href="#flower" x="91" y="223"/>
-</svg></div>
-<div class="pair"><article style="background:#ffedc2"><h3>Weather</h3><strong id="temp">—</strong><small id="conditions">Waiting for sync</small><button class="full" onclick="go('More')">Forecast</button></article>
-<article style="background:#e5def9"><h3 id="phase">Focus</h3><strong id="miniTime">25:00</strong><small id="timerStatus">Ready</small><button class="full" onclick="go('Focus')">Timer</button></article></div>
-<section><h2>On your desk</h2><div class="grid" id="pages"></div><div id="homeControls"></div></section>
-<section><h2>Little notes</h2><input class="wide" id="note" maxlength="96" placeholder="You’ve got this!"><button class="primary full" onclick="send({8:$('note').value})">Show on OLED</button></section>
+<div class="row" id="system"><span>ESP32-C3 // <span id="version">SYS</span></span><time id="now"></time></div>
+<div id="sky"><h2 id="greet">Hey, buddy</h2><small id="mood">Waking up…</small>
+<svg viewBox="0 0 400 240" aria-label="A little robot at a moonlit mountain campsite" role="img">
+<defs>
+ <linearGradient id="shell" x2=".45" y2="1"><stop stop-color="#f4fcff"/><stop offset="1" stop-color="#91b8d3"/></linearGradient>
+ <linearGradient id="moon" x2=".4" y2="1"><stop stop-color="#ffdf94"/><stop offset="1" stop-color="#ff9161"/></linearGradient>
+ <g id="pine" fill="#10243d"><path d="M0 0L-9 20H-5L-14 35H-8L-19 53H19L8 35H14L5 20H9Z"/></g>
+ <g id="star" fill="#a6ffef"><path d="M0 -6L1 0L6 1L1 2L0 7L-1 2L-6 1L-1 0Z"/></g>
+</defs>
+<circle cx="321" cy="42" r="46" fill="#ffcf7f" opacity=".08"/><circle cx="321" cy="42" r="33" fill="url(#moon)"/>
+<path d="M272 62H383M293 68H415" stroke="#346188" stroke-width="4" stroke-linecap="round"/>
+<use href="#star" x="90" y="64"/><use href="#star" x="242" y="25"/><use href="#star" x="365" y="104"/>
+<path stroke="#bef5ff" stroke-width="3" stroke-linecap="round" d="M120 35h0M52 81h0M227 49h0M278 14h0M384 29h0M253 65h0M71 42h0"/>
+<path fill="#46789a" d="M-300 162L2 111 35 126 111 72 192 147 278 102 302 122 360 77 440 140 700 161V240H-300Z"/>
+<path fill="#96c9db" d="M79 95L111 72 146 105 113 89 104 98 102 90ZM333 98L360 77 391 102 362 91 352 95 354 89Z"/>
+<path fill="#205074" d="M-300 160L-60 155 32 90 140 172 258 135 310 159 416 103 700 166V240H-300Z"/>
+<path fill="#133755" d="M-300 161Q80 140 165 187Q249 205 467 132L700 150V250H-300Z"/>
+<use href="#pine" x="38" y="116"/><use href="#pine" x="66" y="142"/><use href="#pine" x="346" y="131"/><use href="#pine" x="375" y="117"/>
+<path fill="#10243d" d="M-300 132Q30 148 102 176T406 153L700 124V260H-300Z"/>
+<ellipse cx="200" cy="219" rx="90" ry="9" fill="#081728"/>
+<g id="pet" stroke="#0b1f37" stroke-width="5" stroke-linecap="round" fill="url(#shell)">
+ <path d="M200 75V49"/><circle cx="200" cy="42" r="9" fill="#6affd0"/>
+ <rect x="145" y="195" width="48" height="22" rx="10"/><rect x="207" y="195" width="48" height="22" rx="10"/>
+ <rect x="135" y="155" width="130" height="46" rx="23" fill="#ffac59"/>
+ <rect x="156" y="149" width="88" height="58" rx="21"/>
+ <path fill="#193854" stroke="none" d="M178 177h44v15h-44z"/><path d="M184 184h18" stroke="#4ceac3"/>
+ <rect x="103" y="95" width="194" height="44" rx="15" fill="#ffa94e"/>
+ <rect x="119" y="62" width="162" height="105" rx="41"/>
+ <path d="M163 72H227" stroke="#fff" stroke-width="4"/>
+ <rect x="133" y="83" width="134" height="73" rx="31" fill="#0b2136" stroke="#567693" stroke-width="3"/>
+ <g id="eyes" fill="#75ffdf" stroke="none"><rect x="160" y="108" width="19" height="32" rx="9"/><rect x="221" y="108" width="19" height="32" rx="9"/></g>
+ <path id="smile" d="M189 145Q200 155 211 145" stroke="#75ffdf" stroke-width="4" fill="none"/>
+</g></svg></div>
+<div class="pair"><article style="background:#153449"><h3>Weather</h3><strong id="temp">—</strong><small id="conditions">Waiting for sync</small><button class="full" onclick="go('More')">Details</button></article>
+<article style="background:#1d2d4d"><h3 id="phase">Focus</h3><strong id="miniTime">25:00</strong><small id="timerStatus">Ready</small><button class="full" onclick="go('Focus')">Timer</button></article></div>
+<section><h2>On your desk</h2><div class="grid" id="pages"></div><div id="homeControls"></div>
+<details><summary>Touch guide</summary>
+<p>Hold for 3 seconds and release to choose a screen. Tap once for next, twice to open or three times for previous. Hold for 1 second to cancel. The menu closes after 15 seconds.</p>
+<p>Normal · Tap for a smile, twice for heart eyes, three times for the next screen. Hold 1–2 seconds for sleep or 2–3 seconds for Face. Tap to wake.</p>
+<p>Focus · Tap to start, pause or resume. Tap twice to reset. These two gestures take priority on the timer page.</p>
+<p>Music · Four taps toggle music gestures. Tap to play or pause, twice for next, three times for previous. Hold 1–2 seconds for volume up or 2–3 for down.</p>
+<p>Pairing · Five quick taps show a one-minute code. Tap to dismiss. Keep gaps between taps under 330 ms.</p></details></section>
+<section><h2>OLED notes</h2><input class="wide" id="note" maxlength="96" placeholder="You’ve got this!"><div id="emoji"></div><small>Send a single emoji for a large pixel icon.</small><button class="primary full" onclick="send({8:$('note').value,10:0,39:1})">Show on OLED</button></section>
 </main>
 <main id="Focus" hidden>
 <section id="focusHero"><h2 id="timerTitle">Focus time</h2><div id="time">25:00</div><progress id="progress" value="0" max="1"></progress><p id="timerNote"></p>
 <div class="pair"><button id="run" class="primary" onclick="timerAction()">Start</button><button onclick="send({20:3})">Reset</button></div></section>
 <section><h2>Session length</h2><div class="pair" id="presets"></div><div id="minutes"></div><p>A five-minute break follows each session. Tap the sensor on the timer page to pause or resume.</p></section>
-<section><h2>Gentle reminders</h2><input id="reminder" class="wide" maxlength="96" placeholder="Time for a stretch"><div id="interval"></div><div class="pair"><button class="primary" onclick="send({21:$('reminder').value})">Save</button><button onclick="$('reminder').value='';send({21:''})">Clear</button></div></section></main>
+<section><h2>Reminders</h2><input id="reminder" class="wide" maxlength="96" placeholder="Time for a stretch"><div id="interval"></div><div class="pair"><button class="primary" onclick="send({21:$('reminder').value})">Save</button><button onclick="$('reminder').value='';send({21:''})">Clear</button></div></section></main>
 <main id="Style" hidden>
 <section><h2>Personality</h2><p>Faces change on their own. Tap once for a smile or twice for heart eyes.</p><div id="personality"></div></section>
 <section><h2>Display</h2><div id="screen"></div></section>
-<section><h2>Little lights</h2><div id="lights"></div></section>
+<section><h2>Desk lights</h2><div id="lights"></div></section>
 <section><h2>Custom eyes</h2><p>Pick up to eight pictures or a saved .hex pack. Light pixels glow. Saving replaces the previous pack.</p><input class="wide" type="file" accept="image/*,.hex,text/plain" multiple id="files"><div class="pair"><canvas width="32" height="32" id="preview"></canvas><button id="upload" disabled>Use eyes</button><button disabled id="exportPack">Export</button></div></section>
 </main>
-<main id="Music" hidden><section style="background:#eadffd"><h2 class="clip" id="track">No track</h2><p class="clip" id="artist"></p><progress id="trackProgress"></progress><div class="pair"><button onclick="send({17:3})">Back</button><button class="primary" onclick="send({17:1})">Play / pause</button><button onclick="send({17:2})">Next</button></div><button class="full" onclick="send({17:4})">Volume +</button></section>
+<main id="Music" hidden><section style="background:#17304a"><h2 class="clip" id="track">No track</h2><p class="clip" id="artist"></p><progress id="trackProgress"></progress><div class="pair"><button onclick="send({17:3})">Back</button><button class="primary" onclick="send({17:1})">Play / pause</button><button onclick="send({17:2})">Next</button></div><button class="full" onclick="send({17:4})">Volume +</button></section>
 <section><h2>Touch controls</h2><div id="musicMode"></div><p>Tap once to play or pause, twice to skip and three times to go back. Hold for one second to turn up or two to turn down. Four taps toggle music mode.</p><small id="ble"></small></section></main>
 <main id="More" hidden>
 <section><h2>Weather</h2><p id="weatherStatus"></p><input id="city" class="wide" placeholder="City or suburb"><button class="primary full" onclick="findCity()">Find city</button><div id="cities"></div><button class="full" onclick="weather()">Refresh now</button><p class="sub">Open-Meteo receives your city search and city coordinates. Android checks every 30 minutes when connected.</p></section>
 <section><h2>Connections</h2><p id="links"></p>
 <label>Dashboard<input id="browserName" maxlength="20" placeholder="Auto"></label><button class="full" id="nameBrowser">Save dashboard name</button>
 <label>Bluetooth<input id="bleName" maxlength="20" placeholder="Device name"></label><button class="full" onclick="send({bleName:$('bleName').value})">Name connected BLE device</button>
-<button id="settings" class="full primary" hidden>Phone &amp; pairing settings</button></section></main>
+<button id="settings" class="full primary" hidden>Phone &amp; pairing settings</button></section>
+<section><h2>Firmware update</h2><p id="fw">Checking Desk Buddy…</p>
+<div id="ota" hidden><p>Choose your signed .dbota file on a trusted Wi-Fi network. Keep Desk Buddy powered and this screen open until it restarts.</p>
+<input id="packageFile" class="wide" type="file" accept=".dbota"><button class="primary full" id="install" disabled>Install &amp; restart</button><p id="result" role="status"></p></div></section></main>
 <nav id="nav"></nav><output id="toast" hidden></output>
 <script>
 'use strict';
@@ -107,7 +139,7 @@ window.finishRequest=(id,result)=>{let entry=pending.get(id);if(entry){pending.d
 async function api(path,body){
  let data=body==null?null:typeof body==='string'?body:new URLSearchParams(body).toString();
  if(native){
-   let result=await new Promise(resolve=>{let id=++serial;pending.set(id,resolve);native.call(id,path,data);setTimeout(()=>finishRequest(id,null),12000)});
+   let result=await new Promise(resolve=>{let id=++serial;pending.set(id,resolve);native.call(id,path,data);setTimeout(()=>finishRequest(id,null),path==='/update'?180000:12000)});
    if(result==null)throw Error('Check Wi-Fi and pairing');return result
  }
  let r=await fetch(path,{cache:'no-store',method:data===null?'GET':'POST',headers:{'X-Buddy':'1','Content-Type':path==='/frames'?'text/plain':'application/x-www-form-urlencoded'},body:data});
@@ -127,12 +159,19 @@ function control(box,p,title,options,min=0,type='range'){
  row.append(el);$(box).append(row)
 }
 const pages=['Face','Clock','Note','Status','Weather','Focus','Music','Alerts'];
-pages.forEach((name,i)=>button('pages',name,()=>send({9:i,10:0,39:1})));
+pages.forEach((name,i)=>{
+ let b=button('pages',name,()=>send({9:i,10:0,39:1}));
+ let icon=document.createElement('span');icon.textContent=['🤖','🕒','📝','📶','🌤️','🎯','🎵','🔔'][i];b.prepend(icon)
+});
+for(let icon of ['😎','😄','🤖','🔥','⚡','🎯','❤️','⭐','🎵','☕','🌙','🚀']){
+ button('emoji',icon,()=>{let el=$('note');if(new TextEncoder().encode(el.value+icon).length<=96)el.value+=icon;else toast('Note is full')})
+}
 control('homeControls',10,'Sleep',1);control('homeControls',39,'OLED power',1);
 control('personality','idle','Idle seconds',900,15,'number');
 control('personality',5,'Animate',1);control('personality',13,'Motion speed',10,1);
 control('personality',11,'Eye style',['Soft','Round','Square','Narrow','Custom']);
 control('personality',14,'Motion pack',20);
+control('screen','hour12','Clock format',['24 hour','12 hour']);
 control('screen',4,'Brightness',255,1);control('screen',12,'Theme',['Classic','Frame','Dots','Underline','Bubbles','Stars','Plus','Bot','Brackets','Waves']);
 control('screen',6,'Rotation',['0°','90°','180°','270°']);control('screen',7,'Invert',1);
 control('lights',38,'Preset',['Individual','Heart','Colour','Both','Off']);control('lights',1,'Colour LED',1);control('lights',2,'Heart LED',1);
@@ -153,14 +192,16 @@ setInterval(displayTime,500);
 const names='Calm Happy Sad Wink Angry Sleepy Dizzy Love Curious Serious Tired Surprised Tiny Puzzled Rings Plus Left Right Up Down Worried Glasses Tears Robot'.split(' ');
 let initial=true;
 function draw(){
- for(let [p,fn] of Object.entries(controls))fn(p==='idle'?info.seconds:s[p]);
+ for(let [p,fn] of Object.entries(controls))fn(p==='idle'?info.seconds:p==='hour12'?info.hour12||0:s[p]);
+ $('version').textContent='FW '+(info.firmware||'—');
+ updateClock();
  Array.from($('pages').children).forEach((el,i)=>el.classList.toggle('on',s[9]===i));
- $('greet').textContent=s[10]?'Sweet dreams':s[29]===1?'Let’s focus':s[33]===1?'Now playing':'Hello, friend';
+ $('greet').textContent=s[10]?'Sleep mode':s[29]===1?'Let’s focus':s[33]===1?'Now playing':'Hey, buddy';
  $('mood').textContent=names[info.face]+'  ·  '+pages[s[9]]+(info.percent>=0?'  ·  '+info.percent+'%':'');
  $('eyes').style.animation=(s[10]||info.face===5||!s[5])?'none':'';
  $('eyes').style.transform=s[10]||info.face===5?'scaleY(.12)':'';
  $('pet').style.animation=s[5]?'':'none';
- $('smile').setAttribute('d',[2,10,20,22].includes(info.face)?'M193 149 Q200 141 207 149':'M190 147Q195 153 200 146Q205 153 210 147');
+ $('smile').setAttribute('d',[2,10,20,22].includes(info.face)?'M190 150Q200 141 210 150':'M189 145Q200 155 211 145');
  $('temp').textContent=info.temp?info.temp+'°C':'—';
  $('conditions').textContent=info.sky||'Waiting for sync';
  $('weatherStatus').textContent=(info.city.split('|')[0]||'Choose a city')+' · '+(info.temp?info.temp+'°C '+info.sky+' · '+(info.observed?new Date(info.observed*1000).toLocaleString():'Last reading'):'No reading yet');
@@ -168,17 +209,21 @@ function draw(){
  $('trackProgress').value=s[36]?s[35]/s[36]:0;
  $('ble').textContent=s[18]?'Bluetooth connected':'Pair with Desk Buddy in Bluetooth settings';
  $('links').textContent=(info.cloud?'Blynk online':'Blynk offline')+' · '+$('ble').textContent;
+ $('fw').textContent='Desk Buddy '+(info.firmware||'')+(info.ota?' · Signed Wi-Fi updates':' · USB setup required');
+ $('ota').hidden=!info.ota;
  if(initial){$('note').value=info.note;$('reminder').value=info.reminder;initial=false}
  displayTime()
 }
 async function refresh(){
- if(busy||document.hidden)return;busy=true;let id=version;
+ if(busy||installing||document.hidden)return;busy=true;let id=version;
  try{let state=JSON.parse(await api('/state')), details=JSON.parse(await api('/personality'));
  if(id!==version)return;s=state;info=details;lastSync=Date.now();left=s[28];draw();
  $('dot').className='ok';$('dot').textContent='Connected'
  }catch(e){$('dot').className='';$('dot').textContent='Reconnecting…'}finally{busy=false}
 }
 async function send(data){
+ if(installing)return false;
+ if([8,21].some(k=>data[k]!=null&&new TextEncoder().encode(data[k]).length>96)){toast('Shorten your message to 96 bytes');return false}
  version++;
  try{await api('/set',data);await refresh();return true}
  catch(e){toast(e.message);return false}
@@ -223,6 +268,33 @@ $('files').onchange=async e=>{
 };
 $('upload').onclick=async()=>{try{await api('/frames',hex);toast('Custom eyes saved');refresh()}catch(e){toast(e.message)}};
 $('exportPack').onclick=()=>{if(native)return native.save(hex);let a=document.createElement('a');a.href='data:text/plain,'+hex;a.download='eyes.hex';a.click()};
+function updateClock(){
+ $('now').textContent=new Date().toLocaleTimeString('en-US',{timeZone:'Asia/Kolkata',hour12:!!info.hour12,hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:info.hour12?'h12':'h23'})
+}
+setInterval(updateClock,1000);
+let installing=false;
+$('packageFile').onchange=()=>{$('install').disabled=!$('packageFile').files.length};
+$('install').onclick=async()=>{
+ let file=$('packageFile').files[0],msg=$('result');
+ if(!file||file.size<1140||file.size>1966196||await file.slice(0,4).text()!=='DB04'){msg.textContent='Select a signed Desk Buddy package.';return}
+ if(s[29]){msg.textContent='Finish or reset your focus session first.';return}
+ installing=true;$('install').disabled=true;msg.textContent='Uploading and checking signature…';
+ try{
+   if(native){
+     let data=await new Promise((resolve,reject)=>{let r=new FileReader();r.onload=()=>resolve(r.result.split(',')[1]);r.onerror=reject;r.readAsDataURL(file)});
+     await api('/update',data)
+   }else{
+     let body=new FormData();body.append('firmware',file,'DeskBuddy.dbota');
+     let response=await fetch('/update',{method:'POST',headers:{'X-Buddy':'1'},body});
+     if(!response.ok)throw Error()
+   }
+   msg.textContent='Verified. Restarting Desk Buddy…';
+   setTimeout(()=>{if(!native)location.reload();else{installing=false;refresh();msg.textContent='Check the firmware version above.';$('install').disabled=false}},15000)
+ }catch{
+   msg.textContent='Update unconfirmed. Check firmware version, Wi-Fi, signature and timer before retrying.';
+   installing=false;$('install').disabled=false
+ }
+};
 const hello=()=>api('/hello',{name:$('browserName').value}).catch(()=>{});
 try{$('browserName').value=localStorage.getItem('buddyName')||(native?native.nickname():'')}catch{}
 $('nameBrowser').onclick=()=>{try{localStorage.setItem('buddyName',$('browserName').value)}catch{}hello();toast('Name saved')};

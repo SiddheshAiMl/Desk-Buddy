@@ -9,6 +9,9 @@ secrets.h
 *.jks
 *.keystore
 Device-login.txt
+ota_key.h
+*.dbota
+*.p8
 # Build outputs
 .pio/
 build/

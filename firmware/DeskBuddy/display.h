@@ -1,3 +1,4 @@
+#include "emoji.h"
 // Every layout uses the logical width after rotation.
 void lineAt(String s, int y, int size = 1, int left = 0) {
   int chars = (oled.width() - left) / (6 * size);
@@ -129,6 +130,16 @@ void render(uint32_t now) {
     oled.display();
     return;
   }
+  if (picker >= 0) {
+    const char *items[] = {"Face", "Clock", "Note", "Status", "Weather",
+                           "Focus", "Music", "Alerts", "Sleep", "OLED off"};
+    lineAt(String(picker + 1) + " / 10", mid - 29);
+    lineAt(items[picker], mid - 14, w == 128 ? 2 : 1);
+    lineAt("1x Next", mid + 8);
+    lineAt("2x Open", mid + 20);
+    oled.display();
+    return;
+  }
   if (showingBanner(now)) {
     auto& b = banners[firstBanner];
     oled.drawRoundRect(0, mid - 31, w, 62, 7, 1);
@@ -172,15 +183,15 @@ void render(uint32_t now) {
         break;
       }
       char buf[22];
-      strftime(buf, sizeof buf, "%H:%M", &tmNow);
-      lineAt(buf, mid - 9, w > 64 ? 3 : 2);
+      strftime(buf, sizeof buf, hour12 ? "%I:%M %p" : "%H:%M", &tmNow);
+      lineAt(buf, mid - 9, (w > 64 ? 3 : 2) - int(hour12));
       strftime(buf, sizeof buf, "%d %b %Y", &tmNow);
       lineAt(buf, mid + 20);
       break;
     }
     case 2:
     case 7:
-      lineAt(msg[page == 2 ? 8 : 37], mid - 5, w > 64 ? 2 : 1);
+      noteLine(msg[page == 2 ? 8 : 37], mid);
       break;
     case 3:
       lineAt(online ? WiFi.localIP().toString() : "Offline", mid - 10);

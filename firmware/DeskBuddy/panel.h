@@ -22,6 +22,7 @@ bool authorized() {
   }
   return true;
 }
+#include "ota.h"
 void panel() {
   password = prefs.getString("key", "");
   if (!password.length()) {
@@ -33,6 +34,7 @@ void panel() {
   }
   const char* headers[] = {"X-Buddy", "User-Agent", "Cookie"};
   web.collectHeaders(headers, 3);
+  web.on("/update", HTTP_POST, Firmware::finish, Firmware::upload);
   web.on("/pair", HTTP_POST, [] {
     if (!web.hasHeader("X-Buddy") || !pairing.length() ||
         millis() - pairStart >= 60000 || tries >= 5) {
@@ -75,7 +77,7 @@ void panel() {
     else
       web.send(
           200, "text/html",
-          R"PAIR(<meta name=viewport content="width=device-width,initial-scale=1"><style>body{background:#fff7ee;color:#312636;font:18px system-ui;max-width:360px;margin:15vh auto;padding:24px}input,button{padding:15px;border-radius:18px;border:0;font:inherit;width:100%;margin:6px 0}button{background:#332945;color:white}</style><h1>Desk Buddy</h1><p>Tap the touch pad five times quickly. Enter the six digits on the OLED within a minute.</p><form><input required inputmode=numeric maxlength=6 pattern="[0-9]{6}" placeholder="Pairing code"><button>Pair this browser</button></form><small>Use only on trusted Wi-Fi. Local traffic is unencrypted.</small><script>document.querySelector('form').onsubmit=async e=>{e.preventDefault();let r=await fetch('/pair',{method:'POST',headers:{'X-Buddy':'1'},body:new URLSearchParams({code:document.querySelector('input').value})});if(r.ok)location.reload();else alert(await r.text())}</script>)PAIR");
+          R"PAIR(<meta name=viewport content="width=device-width,initial-scale=1"><style>body{background:#09111d;color:#edf6ff;font:18px system-ui;max-width:360px;margin:15vh auto;padding:24px}input,button{padding:15px;border-radius:18px;border:0;font:inherit;width:100%;margin:6px 0}button{background:#155956;color:white}</style><h1>Desk Buddy</h1><p>Tap the touch pad five times quickly. Enter the six digits on the OLED within a minute.</p><form><input required inputmode=numeric maxlength=6 pattern="[0-9]{6}" placeholder="Pairing code"><button>Pair this browser</button></form><small>Use only on trusted Wi-Fi. Local traffic is unencrypted.</small><script>document.querySelector('form').onsubmit=async e=>{e.preventDefault();let r=await fetch('/pair',{method:'POST',headers:{'X-Buddy':'1'},body:new URLSearchParams({code:document.querySelector('input').value})});if(r.ok)location.reload();else alert(await r.text())}</script>)PAIR");
   });
   web.on("/personality", HTTP_GET, [] {
     if (!authorized()) return;
@@ -90,6 +92,9 @@ void panel() {
         ",\"sky\":" + quoted(msg[24]) + ",\"observed\":" + weatherTime +
         ",\"note\":" + quoted(msg[8]) + ",\"reminder\":" + quoted(msg[21]) +
         ",\"song\":" + quoted(msg[30]) + ",\"artist\":" + quoted(msg[31]) +
+        ",\"hour12\":" + int(hour12) +
+        ",\"firmware\":" + quoted(firmwareVersion) +
+        ",\"ota\":" + int(Firmware::enabled()) +
         ",\"cloud\":" + int(Blynk.connected()) + "}";
     web.send(200, "application/json", json);
   });
@@ -106,6 +111,11 @@ void panel() {
     if (!authorized()) return;
     for (int i = 0; i < web.args(); i++) {
       String name = web.argName(i);
+      if (name == "hour12") {
+        hour12 = web.arg(i) == "1";
+        prefs.putBool("hour12", hour12);
+        continue;
+      }
       if (name == "city") {
         location = web.arg(i).substring(0, 80);
         prefs.putString("city", location);

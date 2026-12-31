@@ -32,15 +32,15 @@ public class Main extends Activity {
     e.setHint(hint);
     e.setText(initial);
     e.setSingleLine(true);
-    e.setHintTextColor(0xff756782);
-    decorate(e, 0xffffffff, 0xff382e4b);
+    e.setHintTextColor(0xffa7bfd0);
+    decorate(e, 0xff182c40, 0xffedf6ff);
     return e;
   }
   TextView label(String s, int size) {
     TextView v = new TextView(this);
     v.setText(s);
     v.setTextSize(size);
-    v.setTextColor(0xff382e4b);
+    v.setTextColor(0xffedf6ff);
     v.setPadding(0, dp(6), 0, dp(12));
     root.addView(v);
     return v;
@@ -49,12 +49,12 @@ public class Main extends Activity {
     Button b = new Button(this);
     b.setAllCaps(false);
     b.setText(title);
-    decorate(b, primary ? 0xff382e4b : 0xffe7def9, primary ? 0xffffffff : 0xff382e4b);
+    decorate(b, primary ? 0xffedf6ff : 0xff223952, primary ? 0xff08192b : 0xffedf6ff);
     return b;
   }
   public void onCreate(Bundle state) {
     super.onCreate(state);
-    getWindow().getDecorView().setSystemUiVisibility(0x2010);
+    getWindow().getDecorView().setSystemUiVisibility(0);
     SharedPreferences prefs = getSharedPreferences("device", 0);
     boolean saved = !prefs.getString("key", "").isEmpty();
     if (saved)
@@ -64,7 +64,7 @@ public class Main extends Activity {
       return;
     }
     ScrollView sc = new ScrollView(this);
-    sc.setBackgroundColor(0xfffff9f3);
+    sc.setBackgroundColor(0xff09111d);
     root = new LinearLayout(this);
     root.setOrientation(1);
     root.setPadding(dp(22), dp(44), dp(22), dp(50));
@@ -72,9 +72,9 @@ public class Main extends Activity {
     setContentView(sc);
     TextView heading = label("Desk Buddy", 26);
     heading.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-    android.graphics.drawable.Drawable bunny = getDrawable(R.drawable.bunny);
-    bunny.setBounds(0, 0, dp(58), dp(58));
-    heading.setCompoundDrawables(bunny, null, null, null);
+    android.graphics.drawable.Drawable robot = getDrawable(R.drawable.robot);
+    robot.setBounds(0, 0, dp(58), dp(58));
+    heading.setCompoundDrawables(robot, null, null, null);
     heading.setCompoundDrawablePadding(dp(14));
     heading.setGravity(android.view.Gravity.CENTER_VERTICAL);
     if (saved) {
@@ -175,7 +175,8 @@ public class Main extends Activity {
       c.setInstanceFollowRedirects(false);
       c.setUseCaches(false);
       c.setConnectTimeout(2500);
-      c.setReadTimeout(4000);
+      boolean ota = path.equals("/update");
+      c.setReadTimeout(ota ? 150000 : 4000);
       c.setRequestProperty("X-Buddy", "1");
       c.setRequestProperty("Content-Type",
           path.equals("/frames") ? "text/plain" : "application/x-www-form-urlencoded");
@@ -184,7 +185,24 @@ public class Main extends Activity {
             "Basic "
                 + Base64.encodeToString(
                     ("buddy:" + key).getBytes(StandardCharsets.UTF_8), Base64.NO_WRAP));
-      if (data != null) {
+      if (ota) {
+        if (data == null || data.length() > 2621600) return null;
+        byte[] image = Base64.decode(data, Base64.NO_WRAP);
+        if (image.length < 1140 || image.length > 1966196) return null;
+        String boundary = "Buddy" + java.util.UUID.randomUUID();
+        byte[] prefix = ("--" + boundary + "\r\nContent-Disposition: form-data; name=\"firmware\";"
+            + " filename=\"DeskBuddy.dbota\"\r\nContent-Type: application/octet-stream\r\n\r\n")
+            .getBytes(StandardCharsets.US_ASCII);
+        byte[] suffix = ("\r\n--" + boundary + "--\r\n").getBytes(StandardCharsets.US_ASCII);
+        c.setRequestProperty("Content-Type", "multipart/form-data; boundary=" + boundary);
+        c.setDoOutput(true);
+        c.setFixedLengthStreamingMode(prefix.length + image.length + suffix.length);
+        try (java.io.OutputStream out = c.getOutputStream()) {
+          out.write(prefix);
+          out.write(image);
+          out.write(suffix);
+        }
+      } else if (data != null) {
         c.setDoOutput(true);
         try (java.io.OutputStream out = c.getOutputStream()) {
           out.write(data.getBytes(StandardCharsets.UTF_8));

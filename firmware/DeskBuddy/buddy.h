@@ -4,11 +4,15 @@ WebServer web(80);
 Adafruit_SSD1306 oled(128, 64, &Wire, -1);
 NimBLECharacteristic *media;
 bool screen, online, dirty;
-String password, msg[40];
+String password, msg[40], cloudToken;
+const char *firmwareVersion = "0.4";
+int picker = -1;
+uint32_t pickedAt;
 String location, pairing;
 uint32_t pairStart, weatherTime;
 int tries, focusLength, previousPage;
 bool pausedBreak;
+bool hour12;
 int v[40] = {1, 0, 0,  0, 128, 1, 2, 0, 0, 0, 0, 0, 0, 5, 0, 1, 0, 0, 0, 25,
              0, 0, 60, 0, 0,   0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1};
 const int maximum[] = {1, 1, 1,    23, 255, 1,     3,     1,   0,    7,
@@ -123,9 +127,11 @@ void change(int p, String value) {
   if (p < 0 || p >= 40 || p == 18 || p == 25 || p == 26 || p == 27 || p == 28 ||
       p == 29)
     return;
-  if (!maximum[p] || p == 23)
-    msg[p] = value.substring(0, 96);
-  else {
+  if (!maximum[p] || p == 23) {
+    size_t end = min(size_t(96), size_t(value.length()));
+    while (end && end < value.length() && (value[end] & 0xc0) == 0x80) end--;
+    msg[p] = value.substring(0, end);
+  } else {
     int low = p == 19 ? 5 : p == 4 || p == 13 || p == 22 ? 1 : 0;
     int n = value.toInt();
     v[p] = constrain(n, low, maximum[p]);
@@ -211,7 +217,7 @@ void sendValue(int p) {
 }
 void cloud(uint32_t now) {
   static uint32_t attempt, send;
-  if (!WiFi.isConnected() || !strlen(BLYNK_AUTH_TOKEN)) return;
+  if (!WiFi.isConnected() || !cloudToken.length()) return;
   if (!Blynk.connected()) {
     if (time(nullptr) > 1700000000 && (!attempt || now - attempt >= 20000)) {
       attempt = now;
@@ -232,7 +238,8 @@ void local(int p, int n) {
 }
 void gesture(int taps, int duration) {
   lastFace = millis();
-  if (taps >= 5) {
+  if (taps == 5) {
+    picker = -1;
     pairing = String(100000 + esp_random() % 900000);
     pairStart = millis();
     tries = 0;
@@ -240,9 +247,38 @@ void gesture(int taps, int duration) {
     configureScreen();
     return;
   }
+  if (taps > 5) return;
+  if (pairing.length()) {
+    pairing = "";
+    return;
+  }
   if (v[10] || !v[39]) {
     local(10, 0);
     local(39, 1);
+    return;
+  }
+  notice = 0;
+  bannerCount = 0;
+  if (picker >= 0) {
+    pickedAt = millis();
+    if (duration >= 1000) picker = -1;
+    else if (taps == 1) picker = (picker + 1) % 10;
+    else if (taps == 3) picker = (picker + 9) % 10;
+    else if (taps == 2) {
+      int choice = picker;
+      picker = -1;
+      if (choice == 8) local(10, 1);
+      else if (choice == 9) local(39, 0);
+      else {
+        if (v[16] != (choice == 6)) local(16, choice == 6);
+        local(9, choice);
+      }
+    }
+    return;
+  }
+  if (duration >= 3000) {
+    pickedAt = millis();
+    picker = v[9];
     return;
   }
   if (duration >= 1000) {
@@ -258,16 +294,18 @@ void gesture(int taps, int duration) {
     local(20, taps == 2 ? 3 : (v[29] == 1 || v[29] == 3) ? 2 : 1);
   else if (v[16])
     command(taps);
-  else if (taps == 1)
+  else if (taps == 1) {
+    local(9, 0);
     respond(1);
+  }
   else if (taps == 2) {
     local(9, 0);
     respond(7);
   } else
     local(9, (v[9] + 1) % 8);
-  notice = 0;
 }
 void touch(uint32_t now) {
+  if (picker >= 0 && now - pickedAt >= 15000) picker = -1;
   static bool raw, down;
   static uint32_t edge, start, end;
   static int taps;
@@ -303,6 +341,14 @@ void setup() {
   digitalWrite(6, LOW);
   digitalWrite(3, LOW);
   prefs.begin("deskbuddy");
+  hour12 = prefs.getBool("hour12", false);
+  // Seed private settings on USB installation. OTA packages omit credentials.
+  if (strlen(WIFI_SSID) && !prefs.isKey("ssid")) {
+    prefs.putString("ssid", WIFI_SSID);
+    prefs.putString("pass", WIFI_PASS);
+  }
+  if (strlen(BLYNK_AUTH_TOKEN)) prefs.putString("cloud", BLYNK_AUTH_TOKEN);
+  cloudToken = prefs.getString("cloud", "");
   location = prefs.getString("city", "");
   msg[23] = prefs.getString("temp", "");
   msg[24] = prefs.getString("sky", "");
@@ -333,7 +379,7 @@ void setup() {
   if (ssid.length())
     WiFi.begin(ssid.c_str(), prefs.getString("pass", WIFI_PASS).c_str());
   configTime(19800, 0, "pool.ntp.org", "time.google.com");
-  Blynk.config(BLYNK_AUTH_TOKEN);
+  Blynk.config(cloudToken.c_str());
   panel();
 }
 void loop() {
