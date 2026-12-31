@@ -1,12 +1,14 @@
-# Desk Buddy · 0.3
+# Desk Buddy · 0.4
 
 A touch-controlled ESP32-C3 companion with 24 automatic expressions, a monochrome OLED, focus sessions, music gestures and a shared Android and browser dashboard.
 
-[Android APK](downloads/DeskBuddy-0.3.apk) · [Blynk pins](docs/blynk.md) · [Battery monitor](docs/battery.md) · [Test notes](docs/roadmap.md)
+[Android APK](downloads/DeskBuddy-0.4.apk) · [Blynk pins](docs/blynk.md) · [Battery monitor](docs/battery.md) · [Test notes](docs/roadmap.md)
 
-<img src="docs/android.png" width="265" alt="Desk Buddy home with the animated bunny, weather and a running focus session"> <img src="docs/widgets.png" width="265" alt="Android home screen with the focus timer and shortcuts widgets">
+<img src="docs/android.png" width="265" alt="Desk Buddy home with the animated robot, weather and a running focus session"> <img src="docs/widgets.png" width="265" alt="Android home screen with the focus timer and shortcuts widgets">
 
-Android emulator previews with sample data. The [0.3 APK](downloads/DeskBuddy-0.3.apk) is a debug-signed test build.
+Android emulator previews with sample data. The [0.4 APK](downloads/DeskBuddy-0.4.apk) is a debug-signed test build.
+
+[Touch controls](docs/touch.md) · [Signed Wi-Fi updates](docs/ota.md)
 
 ## Connect
 
@@ -25,15 +27,11 @@ The local protocol uses unencrypted HTTP. Pair on a private network and keep the
 
 **Music** controls the paired phone over Bluetooth. Pair with Desk Buddy for media keys. For track and artwork display, grant notification access only if you trust the companion with notification and active session data. Optional alerts forward titles for one specified package. Leaving the field empty disables alert forwarding. Track metadata and weather are sent to the linked Blynk account, artwork stays on the LAN. Notification access is independent of weather.
 
-| Touch | Regular use | Music mode |
-|---|---|---|
-| Tap | Happy | Play / pause |
-| Double tap | Heart eyes | Next song |
-| Triple tap | Next page | Previous song |
-| Four taps | Enter music mode | Return to face |
-| Five taps | Show pairing code | Show pairing code |
-| Hold 1–2 seconds | Sleep | Volume up |
-| Hold 2+ seconds | Return to face | Volume down |
+**Touch picker** · Hold for three seconds and release. Tap once for next, twice to open, three times for previous. Hold for one second to cancel. All eight pages, Sleep and OLED off work from the sensor. [Complete touch guide](docs/touch.md)
+
+**Clock** · Open Style → Display → Clock format. The board remembers your choice of 12-hour with AM/PM or 24-hour time. Home and the OLED clock use India time.
+
+**Emoji** · Home → OLED notes includes 12 pixel icons. Send one by itself for a large icon or combine with a note.
 
 The idle sequence starts curious, tired, then sleepy. The delay defaults to one minute and adjusts from 15 to 900 seconds. All 24 faces rotate automatically. Sleep and power off override the normal display until the device wakes. The connection banners use a Bluetooth device name, saved alias or short identifier. A browser can customize its label under More.
 
@@ -55,13 +53,6 @@ Use [DeskBuddy.ino](firmware/DeskBuddy/DeskBuddy.ino). The [archived sketch](arc
 
 The existing build uses 3.3 V logic. See [optional battery monitor](docs/battery.md). The firmware does not manage charging. Clock uses India time (UTC+05:30).
 
-Tested toolchain: ESP32 Arduino 3.3.12, Adafruit SSD1306 2.5.18, GFX 2.0.1, BusIO 1.17.4, Blynk 1.4.0, NimBLE-Arduino 2.6.1. Select ESP32C3 Dev Module, USB CDC On Boot enabled and Huge APP partition. From the project root with arduino-cli on PATH:
+Tested toolchain: ESP32 Arduino 3.3.12, Adafruit SSD1306 2.5.18, GFX 2.0.1, BusIO 1.17.4, Blynk 1.4.0, NimBLE-Arduino 2.6.1. Use ESP32C3 Dev Module with USB CDC On Boot enabled and Minimal SPIFFS (1.9 MB APP with OTA). Follow [first installation and subsequent updates](docs/ota.md). The old Huge APP partition cannot receive updates.
 
-```powershell
-$board = 'esp32:esp32:esp32c3:CDCOnBoot=cdc,PartitionScheme=huge_app'
-arduino-cli compile -b $board --build-path build firmware/DeskBuddy
-arduino-cli upload -b $board -p COM10 --input-dir build firmware/DeskBuddy
-./DeskBuddy.ps1 -TestTimer
-```
-
-Check the port and board before uploading. The timer test starts, pauses and clears a short test session only if idle. See [dashboard mapping](docs/blynk.md) and [verification notes](docs/roadmap.md).
+Run `./DeskBuddy.ps1 -TestDashboard -TestTimer` over USB on an idle device. See [dashboard mapping](docs/blynk.md) and [verification notes](docs/roadmap.md).

@@ -23,6 +23,13 @@
 - Reassigned two web controls to animation and focus duration in Blynk. See [the mobile layout and pin list](blynk.md).
 - Built and verified the debug-signed APK. Tested the dashboard and pinned both widgets in an Android emulator with a simulated device. Started a countdown with the Focus widget. Checked both widget layouts after the final update and matched the installed APK checksum to the download.
 
+## Version 0.4
+
+- Saved a separate copy of current settings and partition records. The new full-flash read stopped before completion. The earlier full backup and 0.3 build remain private.
+- Verified the dual-slot USB flash, rejection of an unsigned package and a successful signed update sent directly to the board over Wi-Fi. After restart, the authenticated dashboard and Blynk reconnected. Both clock settings worked and 12-hour mode persisted.
+- Verified round-trip storage of all 12 emoji through the board API and restored the prior note and page. The actual glyphs and touch picker still need a visual and hands-on check.
+- Upgraded the test emulator, matched the installed APK checksum and checked the robot dashboard, 12-hour clock and both widgets with simulated readings. The Android and browser file pickers have not been tested end to end with a real update.
+
 ## Still to validate
 
 - Inspect physical OLED output in four orientations, touch timing, driver ratings and actual light output. No camera or physical touch feedback was available.
