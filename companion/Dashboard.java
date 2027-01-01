@@ -103,7 +103,7 @@ public class Dashboard extends Activity implements SensorEventListener {
   public class Panel {
     @JavascriptInterface
     public void call(int id, String path, String data) {
-      if (!path.matches("/(hello|state|personality|live(\\?since=[0-9]{1,10})?|frames|set|update)") || io.isShutdown())
+      if (!path.matches("/(hello|state|personality|live(\\?since=[0-9]{1,10})?|frames|set|update|api/v1/capabilities)") || io.isShutdown())
         return;
       io.execute(() -> {
         String answer = Main.request(Dashboard.this, path, data);

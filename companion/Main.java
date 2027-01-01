@@ -85,7 +85,7 @@ public class Main extends Activity {
     }
     label(saved ? "Your connection" : "Let’s pair up", 22);
     label(
-        "Use the same trusted Wi-Fi. Tap the sensor five times quickly and enter the six digits shown on the OLED. The code lasts one minute.",
+        "Use the same trusted Wi-Fi. Tap the sensor five times quickly and enter the six digits shown on the OLED. Without a touch sensor or display, send \"pair\" over USB and read the code there. It lasts one minute.",
         15);
     EditText code = input(saved ? "Leave blank to keep pairing" : "Pairing code", "");
     code.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
@@ -93,7 +93,7 @@ public class Main extends Activity {
     Button pair = button(saved ? "Save & reconnect" : "Pair my buddy", true);
     label("Device address", 15);
     EditText host = input("deskbuddy.local", prefs.getString("ip", "deskbuddy.local"));
-    label("If discovery fails, use the IP on the OLED Status page. Local HTTP is unencrypted.", 14);
+    label("If discovery fails, use the IP on the OLED Status page or in the USB log. Local HTTP is unencrypted.", 14);
     label("Name shown on the OLED", 15);
     EditText name = input("Phone name", prefs.getString("nickname", android.os.Build.MODEL));
     label("Notification reactions", 18);
@@ -145,7 +145,7 @@ public class Main extends Activity {
           if (ok)
             open();
           else
-            result.setText("Check the address and Wi-Fi. Tap five times for a new code.");
+            result.setText("Check the address and Wi-Fi. Get a new code from the sensor or USB.");
         });
       }).start();
     });

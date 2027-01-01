@@ -1,6 +1,11 @@
 $ErrorActionPreference='Stop'
-$env:JAVA_HOME="C:\Program Files\Android\Android Studio\jbr"
+# Prefer Android Studio's JDK and SDK. Otherwise use JAVA_HOME and ANDROID_HOME.
+$studio="C:\Program Files\Android\Android Studio\jbr"
+if (Test-Path "$studio\bin\javac.exe") {$env:JAVA_HOME=$studio}
+elseif (!$env:JAVA_HOME -or !(Test-Path "$env:JAVA_HOME\bin\javac.exe")) {throw 'Install Android Studio or set JAVA_HOME to a JDK.'}
 $sdk="$HOME\AppData\Local\Android\Sdk"
+if (!(Test-Path "$sdk\platforms\android-35\android.jar") -and $env:ANDROID_HOME) {$sdk=$env:ANDROID_HOME}
+if (!(Test-Path "$sdk\platforms\android-35\android.jar")) {throw 'Install Android platform 35 or set ANDROID_HOME.'}
 $jar="$sdk\platforms\android-35\android.jar"
 $tools="$sdk\build-tools\35.0.0"
 $env:Path="$env:JAVA_HOME\bin;$tools;$env:Path"
