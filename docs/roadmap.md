@@ -47,7 +47,8 @@
 
 - Installed the signed 1,560,013-byte image over Wi-Fi. Read back the firmware version and the saved birthday on the board. The date is private. After the tests, the board reported 80 MHz, Wi-Fi sleep enabled and zero OLED transfer errors.
 - Sent six notification categories, a shake event, a low laptop battery flag and a short playback signal to the board. Verified reaction names in the live OLED feed and the return to the actual paused Windows session. No music playback or battery discharge was required.
-- Checked the installed Windows sign-in shortcut launches one updated helper. The board reported a BLE client, but Windows did not identify itself as the connected client on the last check. The track was available over Wi-Fi.
+- Checked the installed Windows sign-in shortcut launches one updated helper. Track data was available over Wi-Fi during a Bluetooth disconnect. Windows confirmed the BLE link again on the final check.
+- After the touch timeout, verified “Looking around” and “Napping” on the board with an idle signal and “Welcome back” with an active signal. Restored the actual Windows status.
 - Built the Android APK and checked that its signing certificate matches 0.6. Ran the category and shake logic with simulated Java inputs. Ran five dashboard tests with `node --test tests/mirror.cjs`. Firmware compile-time checks in `reaction_checks.h` simulate the idle, return, calendar, tap, battery and rollover cases.
 - Still to try in person on 0.7 are the complete focus celebration, long idle intervals, actual taps and phone motion, Android permissions and incoming notifications. See [how to trigger each reaction](reactions.md).
 
