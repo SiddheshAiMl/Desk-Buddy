@@ -1,5 +1,7 @@
 # Verification and remaining work
 
+Dated bench results. Plans are in the [implementation plan](development/implementation-plan.md) and the present state in [current status](development/current-status.md).
+
 ## Bench checks, 31 December 2026
 
 - Recovered one earlier Arduino sketch and removed its credential definitions. The original remains outside the repository.

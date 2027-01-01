@@ -1,8 +1,10 @@
-# Desk Buddy · 0.7
+# Desk Buddy · 0.8
+
+> 0.8 is in development and has not run on a board yet. The published APK is 0.7. See [current status](docs/development/current-status.md).
 
 A touch-controlled ESP32-C3 companion with 24 automatic expressions, a monochrome OLED, focus sessions, music gestures and a shared Android and browser dashboard.
 
-[Android APK](downloads/DeskBuddy-0.7.apk) · [Blynk pins](docs/blynk.md) · [Battery runtime](docs/power.md) · [Battery monitor](docs/battery.md) · [Test notes](docs/roadmap.md)
+[Android APK](downloads/DeskBuddy-0.7.apk) · [Blynk pins](docs/blynk.md) · [Battery runtime](docs/power.md) · [Battery monitor](docs/battery.md) · [Test notes](docs/roadmap.md) · [Contributing](CONTRIBUTING.md)
 
 <img src="docs/afternoon.png" width="265" alt="Desk Buddy home with the live OLED robot, weather and focus timer"> <img src="docs/widgets.png" width="265" alt="Android home screen with the focus timer and shortcuts widgets">
 
@@ -10,18 +12,28 @@ Dashboard previews use a real OLED face with sample readings. Widget preview fro
 
 [12 automatic reactions](docs/reactions.md) · [Touch controls](docs/touch.md) · [Signed Wi-Fi updates](docs/ota.md)
 
+## Build what you have
+
+Only an ESP32-C3 is required. Choose a [hardware profile](docs/hardware/profiles.md) for a build with or without an OLED, a touch sensor and up to eight lights.
+
+- [Wiring and usable pins](docs/hardware/wiring.md)
+- [Lights](docs/hardware/lighting.md)
+- [Optional and missing parts](docs/hardware/optional-components.md)
+
+Apps read what is fitted from the [capability API](docs/api/capabilities.md).
+
 ## Live dashboard
 
 Tap the robot to enlarge the OLED feed. The visor shows the actual board pixels, including expressions, notes, alerts and the Music page. Pairing digits stay on the device. Home checks for changes every 220 ms while the live controls are visible. Unchanged pixels stay cached and overlapping requests are skipped. Wi-Fi delays can hide short blinks. The scene uses India time, with morning from 05:00, afternoon from 12:00, evening from 17:00 and night from 20:00.
 
 <img src="docs/morning.png" width="195" alt="Sunrise"> <img src="docs/afternoon.png" width="195" alt="Afternoon"> <img src="docs/evening.png" width="195" alt="Sunset"> <img src="docs/night.png" width="195" alt="Crescent moon">
 
-Home has independent Heart and Colour switches and a combined power button. The robot's chest and antenna show the actual light output commands. A two-wire colour LED controls its own colours.
+Home has a switch for each fitted light, and a combined button when there are several. The robot's chest and antenna show the actual light output commands. A two-wire colour LED controls its own colours.
 
 ## Connect
 
 1. Install the matching firmware and the Android app, or open [deskbuddy.local](http://deskbuddy.local/) on the same trusted Wi-Fi. If the address doesn't resolve, triple tap to cycle to Status and use the IP shown there. An existing app installation retains the saved key.
-2. Tap the touch sensor **five times quickly**. Enter the six digits from the OLED within 60 seconds. A code expires after five failed guesses or one successful pairing. The phone remembers the device key. The browser uses a cookie for 30 days.
+2. Tap the touch sensor **five times quickly**. Enter the six digits from the OLED within 60 seconds. A code expires after five failed guesses or one successful pairing. Without touch or an OLED, [pair over USB](docs/hardware/optional-components.md#pair-without-touch-or-an-oled). The phone remembers the device key. The browser uses a cookie for 30 days.
 3. On Android, open **More → Phone & pairing settings** to pin **Buddy focus** and **Buddy shortcuts**. If your launcher doesn't support pinning, long press the home screen, select Widgets and find Desk Buddy. The refresh arrow reads current state. Android may delay background updates.
 4. Open **More → Weather**, find a city and select a result. Android requests a refresh on launch and schedules a network job every 30 minutes. The browser refreshes older readings when opened. Use Refresh now for an immediate check. The OLED marks cached readings older than 90 minutes. The ESP needs the app or browser to fetch new conditions.
 
@@ -45,22 +57,14 @@ The idle sequence starts curious, tired, then sleepy. The delay defaults to one 
 
 ## Android build
 
-Use PowerShell 7 on Windows with Android Studio's bundled JDK, Android platform 35 and Build Tools 35.0.0. Run `./companion/build.ps1`. It extracts the exact HTML from firmware/DeskBuddy/page.h and packages it with the Android controls and widgets. The debug APK is in companion/build. Preserve build/debug.jks privately to sign updates. The published APK is a personal test build. A different signing certificate requires uninstalling and pairing again.
+Use PowerShell 7 on Windows with Android platform 35, Build Tools 35.0.0 and Android Studio's JDK or your own through `JAVA_HOME`. Run `./companion/build.ps1`. It extracts the exact HTML from firmware/DeskBuddy/page.h and packages it with the Android controls and widgets. The debug APK is in companion/build. Preserve build/debug.jks privately to sign updates. The published APK is a personal test build. A different signing certificate requires uninstalling and pairing again.
 
 ## Firmware
 
-Use [DeskBuddy.ino](firmware/DeskBuddy/DeskBuddy.ino). The [archived sketch](archive/robu/robu.ino) is the earlier recovered version with credentials removed. Give each sketch its own ignored secrets.h if building both. Copy example.h to secrets.h only when no local configuration exists. Set your Blynk template, token and Wi-Fi details. Never share compiled firmware, backups, credentials or signing keys.
+Use [DeskBuddy.ino](firmware/DeskBuddy/DeskBuddy.ino). The [archived sketch](archive/robu/robu.ino) is the earlier recovered version with credentials removed. Give each sketch its own ignored secrets.h if building both. Copy example.h to secrets.h only when no local configuration exists. Set your Wi-Fi details. Blynk is optional, so its token can stay empty. Never share compiled firmware, backups, credentials or signing keys.
 
-| Module | Connection |
-|---|---|
-| ESP32-C3 SuperMini | 4 MB flash, native USB CDC |
-| SSD1306 | SDA GPIO4, SCL GPIO5, 0x3C, default 180° |
-| TTP223 | GPIO7 active high |
-| Two-pin multicolour LED | GPIO6 on/off only |
-| Heart driver | GPIO3 active high MOSFET |
+The default profile matches the [prototype wiring](docs/hardware/wiring.md#prototype). See [optional battery monitor](docs/battery.md). The firmware does not manage charging. Clock uses India time (UTC+05:30).
 
-The existing build uses 3.3 V logic. See [optional battery monitor](docs/battery.md). The firmware does not manage charging. Clock uses India time (UTC+05:30).
-
-Tested toolchain: ESP32 Arduino 3.3.12, Adafruit SSD1306 2.5.18, GFX 2.0.1, BusIO 1.17.4, Blynk 1.4.0, NimBLE-Arduino 2.6.1. Use ESP32C3 Dev Module with USB CDC On Boot enabled and Minimal SPIFFS (1.9 MB APP with OTA). Follow [first installation and subsequent updates](docs/ota.md). The old Huge APP partition cannot receive updates.
+Library versions are pinned in [install-deps.sh](scripts/install-deps.sh). See [building and testing](docs/development/building-and-testing.md). Use ESP32C3 Dev Module with USB CDC On Boot enabled and Minimal SPIFFS (1.9 MB APP with OTA). Follow [first installation and subsequent updates](docs/ota.md). The old Huge APP partition cannot receive updates.
 
 Run `./DeskBuddy.ps1 -TestDashboard -TestTimer` over USB on an idle device. See [dashboard mapping](docs/blynk.md) and [verification notes](docs/roadmap.md).

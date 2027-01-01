@@ -4,7 +4,7 @@
 
 Version 0.3 used a single Huge APP partition. Version 0.4 uses the [ESP32-C3 two-slot OTA layout](https://docs.espressif.com/projects/esp-idf/en/stable/esp32c3/api-reference/system/ota.html) with Minimal SPIFFS. Both layouts keep settings at the same NVS offset. Back up the device first. Changing the layout replaces the old filesystem area. Desk Buddy stores settings in NVS.
 
-On Windows, install PowerShell 7.2+, Arduino IDE 2, the board and libraries in the [README](../README.md). Prepare firmware/DeskBuddy/secrets.h from example.h and select the correct port. Run these commands from the repository root.
+On Windows, install PowerShell 7.2+, Arduino IDE 2, the [pinned board core and libraries](development/building-and-testing.md#tools). Prepare firmware/DeskBuddy/secrets.h from example.h and select the correct port. Run these commands from the repository root.
 
 ```powershell
 ./Build-Firmware.ps1 -Usb
@@ -23,4 +23,4 @@ The first USB build creates a P-256 signing key protected by Windows DPAPI for t
 3. Finish or reset any timer and keep the board powered. Select **Install & restart**. Keep the page open. After reboot, check More for the version. Reload the browser if Wi-Fi takes longer to reconnect.
 4. If an upload is interrupted, reconnect and check the version before retrying. Use USB recovery for a firmware that cannot boot or join Wi-Fi.
 
-Only install packages you built and trust. The local connection uses HTTP on a trusted private LAN. The paired update endpoint verifies the signature against the embedded public key and checks the SHA-256 digest of the streamed application before selecting the new slot. It accepts previously signed versions. There is no automatic downgrade protection or guaranteed recovery after a bad boot. This updates the ESP32 firmware. Android app updates use the APK separately.
+Build with the right [hardware profile](hardware/profiles.md#updates-over-wi-fi). The board does not check it. Only install packages you built and trust. The local connection uses HTTP on a trusted private LAN. The paired update endpoint verifies the signature against the embedded public key and checks the SHA-256 digest of the streamed application before selecting the new slot. It accepts previously signed versions. There is no automatic downgrade protection or guaranteed recovery after a bad boot. This updates the ESP32 firmware. Android app updates use the APK separately.
