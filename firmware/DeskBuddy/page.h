@@ -237,16 +237,29 @@ function paint(raw,rot,invert){
 function highlight(page){
  Array.from($('pages').children).forEach((el,i)=>el.classList.toggle('on',page===pageOrder[i]))
 }
+let frameId=null,mirrorPixels='',inView=true;
+if('IntersectionObserver' in window){
+ const visible=new Set();
+ const observer=new IntersectionObserver(entries=>{
+   for(let e of entries)if(e.isIntersecting)visible.add(e.target);else visible.delete(e.target);
+   inView=visible.size>0
+ });
+ for(let id of ['sky','mirror','bulbs','pages'])observer.observe($(id))
+}
 async function stream(){
- if(current!=='Home'||document.hidden||installing||busy||mirrorBusy||!s.length||!info.mirror)return;
+ if(current!=='Home'||!inView||document.hidden||installing||busy||mirrorBusy||!s.length||!info.mirror)return;
  mirrorBusy=true;let rev=version;
  try{
-  let [shown,rot,invert,heart,colour,locked,page,face,preset,c,h,raw]=JSON.parse(await api('/live'));
+  let url=info.mirror>=2&&frameId!=null?'/live?since='+frameId:'/live';
+  let [shown,rot,invert,heart,colour,locked,page,face,preset,c,h,raw,id]=JSON.parse(await api(url));
   if(rev!==version||installing)return;
+  if(raw===null)raw=mirrorPixels;
+  else mirrorPixels=raw;
+  frameId=raw?id:null;
   paint(raw,rot,invert);highlight(page);showLights(preset,c,h);
   $('heartLed').classList.toggle('lit',!!heart);$('colourLed').classList.toggle('lit',!!colour);
   $('mood').textContent=locked?'Pair on the OLED':!raw?'OLED off':shown<0?'Device notice':shown===0?names[face]+' · Face':pages[shown]+' · Live';
- }catch{paint('',0,0);$('mood').textContent='Display reconnecting…'}finally{mirrorBusy=false}
+ }catch{frameId=null;mirrorPixels='';paint('',0,0);$('mood').textContent='Display reconnecting…'}finally{mirrorBusy=false}
 }
 setInterval(stream,220);
 function draw(){

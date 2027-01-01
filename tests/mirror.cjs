@@ -1,0 +1,69 @@
+// Run with node --test tests/mirror.cjs. No network or board required.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const vm = require('node:vm');
+const fs = require('node:fs');
+const path = require('node:path');
+const page = fs.readFileSync(path.join(__dirname, '../firmware/DeskBuddy/page.h'), 'utf8');
+const code = page.slice(page.indexOf('function paint('), page.indexOf('setInterval(stream,'));
+const full = Buffer.alloc(1024, 255).toString('base64');
+
+function dashboard() {
+  const ui = { children: [], classList: { toggle() {} }, setAttribute() {},
+    getContext() { return this; }, toDataURL() { return ''; },
+    createImageData(w,h) { return {data: new Uint8Array(w*h*4)}; },
+    putImageData(image) { this.alpha = image.data[3]; }
+  };
+  let observer;
+  const box = {
+    atob, current:'Home', document:{hidden:false}, installing:false, busy:false,
+    mirrorBusy:false, s:[1], info:{mirror:2}, lastPixels:'', version:0,
+    window:{IntersectionObserver:true},
+    IntersectionObserver:class { constructor(cb){ observer=cb; } observe(){} },
+    $:()=>ui, names:['Calm'], showLights(){}, requests:[],
+    api:async url=>{box.requests.push(url);return JSON.stringify(box.reply)}
+  };
+  vm.runInNewContext(code,box);
+  box.frame = async (raw,id,lock=0,invert=0) => {
+    box.reply=[0,0,invert,0,0,lock,0,0,0,0,0,raw,id];
+    await box.stream();
+    return ui.alpha;
+  };
+  box.visible = isIntersecting=>observer([{target:ui,isIntersecting}]);
+  return box;
+}
+
+test('reuse pixels but redraw on inversion, blank on pairing and refetch after unlock', async()=>{
+  let b=dashboard();
+  assert.equal(await b.frame(full,17),255);
+  assert.equal(await b.frame(null,17),255);
+  assert.equal(await b.frame(null,17,0,1),0);
+  assert.equal(await b.frame(null,17),255);
+  assert.equal(await b.frame('',null,1),0);
+  assert.equal(await b.frame(full,18),255);
+  assert.deepEqual(b.requests,['/live',...Array(4).fill('/live?since=17'),'/live']);
+});
+test('pause offscreen, ignore stale responses, request a fresh frame after a failure', async()=>{
+  const b=dashboard();
+  b.visible(false);
+  await b.stream();
+  b.visible(true);
+  b.document.hidden=true;
+  await b.stream();
+  assert.equal(b.requests.length,0);
+  b.document.hidden=false;
+  let pending=b.frame(full,1);
+  b.version++;
+  await pending;
+  assert.equal(await b.frame(full,2),255);
+  await b.frame('invalid!',3);
+  assert.equal(await b.frame(full,4),255);
+  assert.deepEqual(b.requests,['/live','/live','/live?since=2','/live']);
+});
+test('legacy firmware continues to get ordinary requests', async()=>{
+  const b=dashboard();
+  b.info.mirror=1;
+  await b.frame(full,undefined);
+  await b.frame(full,undefined);
+  assert.deepEqual(b.requests,['/live','/live']);
+});
