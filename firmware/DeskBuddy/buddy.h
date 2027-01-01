@@ -5,7 +5,15 @@ Adafruit_SSD1306 oled(128, 64, &Wire, -1);
 NimBLECharacteristic *media;
 bool screen, online, dirty;
 String password, msg[40], cloudToken;
-const char *firmwareVersion = "0.5.1";
+const char *firmwareVersion = "0.6";
+// 80 MHz keeps the ESP32-C3's Wi-Fi and BLE clock requirements intact.
+// Restore the original speed for TLS setup and flash verification.
+class BurstClock {
+  uint32_t prior = getCpuFrequencyMhz();
+ public:
+  BurstClock() { if (prior < 160) setCpuFrequencyMhz(160); }
+  ~BurstClock() { if (prior < 160) setCpuFrequencyMhz(prior); }
+};
 // Visual order is independent of the saved and Blynk page IDs.
 const uint8_t pageOrder[] = {0,1,6,2,3,4,5,7};
 int pageIndex(int id) {
@@ -250,6 +258,7 @@ void cloud(uint32_t now) {
   if (!Blynk.connected()) {
     if (time(nullptr) > 1700000000 && (!attempt || now - attempt >= 20000)) {
       attempt = now;
+      BurstClock fullSpeed;
       Blynk.connect(1500);
     }
     return;
@@ -368,6 +377,7 @@ void touch(uint32_t now) {
 #include "display.h"
 #include "panel.h"
 void setup() {
+  setCpuFrequencyMhz(80);
   Serial.begin(115200);
   pinMode(7, INPUT);
   pinMode(6, OUTPUT);
@@ -406,6 +416,7 @@ void setup() {
   screen = Wire.endTransmission() == 0 &&
            oled.begin(SSD1306_SWITCHCAPVCC, 0x3c, false, false);
   configureScreen();
+  Refresh::revision = esp_random();
   render(0);
   startBLE();
   WiFi.mode(WIFI_STA);
@@ -510,5 +521,6 @@ void loop() {
     web.handleClient();
     cloud(millis());
   }
-  delay(2);
+  // The sensor debounce window is 30 ms. Keep sampling throughout each press.
+  delay(5);
 }

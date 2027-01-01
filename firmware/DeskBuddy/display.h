@@ -1,4 +1,5 @@
 #include "emoji.h"
+#include "refresh.h"
 // Every layout uses the logical width after rotation.
 void lineAt(String s, int y, int size = 1, int left = 0) {
   int chars = (oled.width() - left) / (6 * size);
@@ -116,10 +117,14 @@ void render(uint32_t now) {
                       : v[2] && (!v[0] || f != 7 || now % 900 < 600);
   bool rgb = lights ? lights == 2 || lights == 3
                     : v[1] && (!v[0] || f != 1 || now % 1200 < 900);
-  heartLit = !v[10] && heart;
-  colourLit = !v[10] && rgb;
-  digitalWrite(3, heartLit);
-  digitalWrite(6, colourLit);
+  if (heartLit != (!v[10] && heart)) {
+    heartLit = !v[10] && heart;
+    digitalWrite(3, heartLit);
+  }
+  if (colourLit != (!v[10] && rgb)) {
+    colourLit = !v[10] && rgb;
+    digitalWrite(6, colourLit);
+  }
   if (!screen || !v[39]) return;
   oled.clearDisplay();
   oled.setTextWrap(false);
@@ -131,7 +136,7 @@ void render(uint32_t now) {
     lineAt("PAIR", mid - 26);
     lineAt(pairing, mid - 8, w == 128 ? 2 : 1);
     lineAt(String(60 - (now - pairStart) / 1000UL) + "s", mid + 17);
-    oled.display();
+    Refresh::present(now);
     return;
   }
   if (picker >= 0) {
@@ -142,7 +147,7 @@ void render(uint32_t now) {
     lineAt(items[picker], mid - 14, w == 128 ? 2 : 1);
     lineAt("1x Next", mid + 8);
     lineAt("2x Open", mid + 20);
-    oled.display();
+    Refresh::present(now);
     return;
   }
   if (showingBanner(now)) {
@@ -154,7 +159,7 @@ void render(uint32_t now) {
     lineAt(b.device.substring(0, capacity), mid + 5);
     if (b.device.length() > capacity)
       lineAt(b.device.substring(capacity, 2 * capacity), mid + 16);
-    oled.display();
+    Refresh::present(now);
     return;
   }
   int page = v[10] ? 0 : int32_t(notice - now) > 0 ? 7 : v[9];
@@ -264,5 +269,5 @@ void render(uint32_t now) {
       break;
     }
   }
-  oled.display();
+  Refresh::present(now);
 }

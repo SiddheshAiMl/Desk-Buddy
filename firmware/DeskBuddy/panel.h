@@ -94,10 +94,22 @@ void panel() {
         ",\"note\":" + quoted(msg[8]) + ",\"reminder\":" + quoted(msg[21]) +
         ",\"song\":" + quoted(msg[30]) + ",\"artist\":" + quoted(msg[31]) +
         ",\"hour12\":" + int(hour12) +
-        ",\"mirror\":1,\"firmware\":" + quoted(firmwareVersion) +
+        ",\"mirror\":2,\"firmware\":" + quoted(firmwareVersion) +
         ",\"ota\":" + int(Firmware::enabled()) +
         ",\"cloud\":" + int(Blynk.connected()) + "}";
     web.send(200, "application/json", json);
+  });
+  // Diagnostic work counters, not a current or battery meter.
+  web.on("/power", HTTP_GET, [] {
+    if (!authorized()) return;
+    String stats = String("{\"ms\":") + millis() +
+        ",\"cpuMHz\":" + getCpuFrequencyMhz() +
+        ",\"wifiSleep\":" + int(WiFi.getSleep()) +
+        ",\"renders\":" + Refresh::renders +
+        ",\"skipped\":" + Refresh::skipped +
+        ",\"oledBytes\":" + Refresh::sentBytes +
+        ",\"errors\":" + Refresh::errors + "}";
+    web.send(200, "application/json", stats);
   });
   web.on("/live", HTTP_GET, [] {
     if (!authorized()) return;
@@ -105,13 +117,22 @@ void panel() {
     bool hidden = privateFrame || pairing.length();
     bool mirror = screen && v[39] && !hidden;
     String frame = "[";
-    frame.reserve(1460);
+    bool same = mirror && web.arg("since") == String(Refresh::revision);
+    frame.reserve(same || !mirror ? 100 : 1460);
     for (int n : {visiblePage, v[6], v[7], int(heartLit), int(colourLit),
                   int(hidden), v[9], v[10] ? 5 : mood, v[38], v[1], v[2]})
       frame += String(n) + ",";
-    frame += "\"";
-    if (mirror) frame += base64::encode(oled.getBuffer(), 1024);
-    frame += "\"]";
+    if (same) {
+      frame += "null";
+    } else {
+      frame += "\"";
+      if (mirror) frame += base64::encode(oled.getBuffer(), 1024);
+      frame += "\"";
+    }
+    // A blank or private screen invalidates the client's cached pixels.
+    frame += ",";
+    frame += mirror ? String(Refresh::revision) : String("null");
+    frame += "]";
     web.sendHeader("Cache-Control", "no-store");
     web.send(200, "application/json", frame);
   });

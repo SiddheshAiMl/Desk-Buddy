@@ -29,6 +29,7 @@ void reset() {
   expected = written = 0;
 }
 bool begin(const uint8_t *data, size_t n) {
+  BurstClock fullSpeed;
   if (n < headerSize || memcmp(data, "DB04", 4)) return false;
   memcpy(header, data, headerSize);
   uint32_t size;
@@ -73,6 +74,7 @@ void upload() {
       lineAt("Updating", mid - 20);
       lineAt(String(100 * written / expected) + "%", mid - 3, 2);
       lineAt("Keep power", mid + 19);
+      Refresh::valid = false; // restore the whole display if upload aborts
       oled.display();
     }
   } else if (accepting && file.status == UPLOAD_FILE_END) {
@@ -80,6 +82,7 @@ void upload() {
     if (!writing || expected != written || mbedtls_sha256_finish(&sha, digest) ||
         memcmp(digest, header + 8, 32)) return reset();
     writing = accepting = false;
+    BurstClock fullSpeed;
     complete = esp_ota_end(handle) == ESP_OK;
   }
 }
