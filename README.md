@@ -1,18 +1,18 @@
-# Desk Buddy · 0.5
+# Desk Buddy · 0.6
 
 A touch-controlled ESP32-C3 companion with 24 automatic expressions, a monochrome OLED, focus sessions, music gestures and a shared Android and browser dashboard.
 
-[Android APK](downloads/DeskBuddy-0.5.apk) · [Blynk pins](docs/blynk.md) · [Battery monitor](docs/battery.md) · [Test notes](docs/roadmap.md)
+[Android APK](downloads/DeskBuddy-0.6.apk) · [Blynk pins](docs/blynk.md) · [Battery runtime](docs/power.md) · [Battery monitor](docs/battery.md) · [Test notes](docs/roadmap.md)
 
 <img src="docs/afternoon.png" width="265" alt="Desk Buddy home with the live OLED robot, weather and focus timer"> <img src="docs/widgets.png" width="265" alt="Android home screen with the focus timer and shortcuts widgets">
 
-Dashboard previews use a real OLED face with sample readings. Widget preview from the Android emulator. The [0.5 APK](downloads/DeskBuddy-0.5.apk) is a debug-signed test build.
+Dashboard previews use a real OLED face with sample readings. Widget preview from the Android emulator. The [0.6 APK](downloads/DeskBuddy-0.6.apk) is a debug-signed test build.
 
 [Touch controls](docs/touch.md) · [Signed Wi-Fi updates](docs/ota.md)
 
 ## Live dashboard
 
-Tap the robot to enlarge the OLED feed. The visor shows the actual board pixels, including expressions, notes, alerts and the Music page. Pairing digits stay on the device. Home requests a frame every 220 ms while visible, skipping overlapping requests. Wi-Fi delays can hide short blinks. The scene uses India time, with morning from 05:00, afternoon from 12:00, evening from 17:00 and night from 20:00.
+Tap the robot to enlarge the OLED feed. The visor shows the actual board pixels, including expressions, notes, alerts and the Music page. Pairing digits stay on the device. Home checks for changes every 220 ms while the live controls are visible. Unchanged pixels stay cached and overlapping requests are skipped. Wi-Fi delays can hide short blinks. The scene uses India time, with morning from 05:00, afternoon from 12:00, evening from 17:00 and night from 20:00.
 
 <img src="docs/morning.png" width="195" alt="Sunrise"> <img src="docs/afternoon.png" width="195" alt="Afternoon"> <img src="docs/evening.png" width="195" alt="Sunset"> <img src="docs/night.png" width="195" alt="Crescent moon">
 

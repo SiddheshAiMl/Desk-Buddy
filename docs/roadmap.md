@@ -37,6 +37,12 @@
 - Verified a paused Windows session with a title, artist and duration on the board. Confirmed the Music screen reported media gestures enabled and displayed nonempty track rows while the Windows helper ran.
 - Checked the four time-of-day layouts in headless Chrome using a captured OLED face and simulated clock and weather. The signed APK contains the same dashboard HTML. Test live Android performance, physical touch gestures, light output and actual playback on the target devices.
 
+## Version 0.6
+
+- Installed the signed update over Wi-Fi. The upload connection reset during the reboot. Verified the running version, clock, Wi-Fi power setting, Bluetooth, Blynk, Windows track presence and matching dashboard HTML on the live board.
+- Checked OLED traffic and repeated-frame reuse against 0.5.1. [Power notes](power.md) give the measured workload and example battery calculations.
+- Verified Android signatures against the previous APK and tested the dashboard cache in Node. The physical phone and actual battery runtime still need a direct test.
+
 ## Still to validate
 
 - Inspect physical OLED output in four orientations, touch timing, driver ratings and actual light output. No camera or physical touch feedback was available.
