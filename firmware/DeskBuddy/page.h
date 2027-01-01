@@ -22,9 +22,24 @@ section h2{margin-bottom:9px}.primary{background:var(--mint);color:#072022}.full
 #sky svg{display:block;width:100%;height:235px;margin-top:39px}
 #sky h2{position:absolute;left:20px;top:19px;font-size:25px}
 #sky small{position:absolute;left:21px;top:54px;color:#c1e2ff}
-#pet{transform-origin:200px 181px;animation:breathe 4s ease-in-out infinite}
-#eyes{transform-origin:200px 125px;animation:blink 5s infinite}
-@keyframes breathe{50%{transform:translateY(-4px) scaleY(1.02)}}@keyframes blink{0%,44%,48%,100%{transform:scaleY(1)}46%{transform:scaleY(.08)}}
+#sky{background:linear-gradient(155deg,#08152e,#173760 60%,#45558d);cursor:zoom-in}
+#sky[data-day=morning]{background:linear-gradient(152deg,#334775,#ed9770 63%,#ffe5ab);--ridge:#92627b;--near:#5a516d;--pines:#323953}
+#sky[data-day=afternoon]{background:linear-gradient(145deg,#175387,#50b2de 64%,#d9f6fc);--ridge:#437e9d;--near:#226477;--pines:#114256}
+#sky[data-day=evening]{background:linear-gradient(155deg,#392c62,#a14a68 54%,#ff9a56);--ridge:#864763;--near:#543c62;--pines:#292d4e}
+#sky:not([data-day=night]) #stars,#sky[data-day=night] #sun,#sky:not([data-day=night]) #crescent{display:none}
+#sky[data-day=morning] #sun{transform:translateY(24px)}
+#sky[data-day=evening] #sun{transform:translateY(49px)}
+#sky[data-day=afternoon] #sun{transform:translateY(-10px)}
+#sky[data-day=afternoon] #sunCore{fill:#fff6c2}
+#sky[data-day=evening] #sunCore{fill:#ffad62}
+#sky h2,#sky small{color:white!important;text-shadow:0 1px 6px #071b37}
+#sky:before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse at left top,#06182f77,transparent 52%);pointer-events:none}
+#visor,#mirror{image-rendering:pixelated}
+#mirror{width:100%;max-height:300px;object-fit:contain;background:#0b2136;border-radius:14px;margin:0 auto 12px}
+#bulbs{display:grid;grid-template-columns:1fr 1fr 1fr;gap:7px;margin-bottom:12px}
+#bulbs button{padding:8px 3px;font-size:14px}
+#bulbs button[aria-pressed=true]{background:#305448;color:#a0ffda;box-shadow:inset 0 0 0 1px #55cba0}
+#heartLed.lit{fill:#ff657c}#colourLed.lit{fill:#72ffdc}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
 nav{position:fixed;bottom:max(12px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:#101e30;width:min(94%,560px);padding:7px;border:1px solid var(--line);border-radius:25px;box-shadow:0 6px 30px #34234724;gap:2px;z-index:4}
 nav button{flex:1;font-size:11px;padding:7px 2px;background:transparent;color:#a7c2d9}
@@ -54,38 +69,41 @@ summary{font-weight:700;cursor:pointer;padding:9px 0}
 <header><h1>Desk Buddy</h1><span id="dot">Connecting</span></header>
 <main id="Home">
 <div class="row" id="system"><span>ESP32-C3 // <span id="version">SYS</span></span><time id="now"></time></div>
-<div id="sky"><h2 id="greet">Hey, buddy</h2><small id="mood">Waking up…</small>
-<svg viewBox="0 0 400 240" aria-label="A little robot at a moonlit mountain campsite" role="img">
+<div id="sky" role="button" tabindex="0" aria-label="Enlarge live OLED" aria-expanded="false" data-day="night"><h2 id="greet">Hey, buddy</h2><small id="mood">Waking up…</small>
+<svg viewBox="0 0 400 240" aria-label="Desk Buddy in the mountains" role="img">
 <defs>
  <linearGradient id="shell" x2=".45" y2="1"><stop stop-color="#f4fcff"/><stop offset="1" stop-color="#91b8d3"/></linearGradient>
  <linearGradient id="moon" x2=".4" y2="1"><stop stop-color="#ffdf94"/><stop offset="1" stop-color="#ff9161"/></linearGradient>
- <g id="pine" fill="#10243d"><path d="M0 0L-9 20H-5L-14 35H-8L-19 53H19L8 35H14L5 20H9Z"/></g>
+ <g id="pine" fill="var(--pines,#10243d)"><path d="M0 0L-9 20H-5L-14 35H-8L-19 53H19L8 35H14L5 20H9Z"/></g>
  <g id="star" fill="#a6ffef"><path d="M0 -6L1 0L6 1L1 2L0 7L-1 2L-6 1L-1 0Z"/></g>
 </defs>
-<circle cx="321" cy="42" r="46" fill="#ffcf7f" opacity=".08"/><circle cx="321" cy="42" r="33" fill="url(#moon)"/>
-<path d="M272 62H383M293 68H415" stroke="#346188" stroke-width="4" stroke-linecap="round"/>
+<g id="sun"><circle cx="321" cy="42" r="49" fill="#ffcf7f" opacity=".18"/><circle id="sunCore" cx="321" cy="42" r="33" fill="url(#moon)"/>
+<path d="M272 58H348M305 67H415M231 46H267" stroke="#ffedd7" opacity=".68" stroke-width="5" stroke-linecap="round"/></g>
+<g id="crescent"><circle cx="320" cy="38" r="43" fill="#93bfff" opacity=".09"/><path fill="#e2f6ff" d="M325 8A31 31 0 1 0 349 53A32 32 0 0 1 325 8"/></g>
+<g id="stars">
 <use href="#star" x="90" y="64"/><use href="#star" x="242" y="25"/><use href="#star" x="365" y="104"/>
 <path stroke="#bef5ff" stroke-width="3" stroke-linecap="round" d="M120 35h0M52 81h0M227 49h0M278 14h0M384 29h0M253 65h0M71 42h0"/>
-<path fill="#46789a" d="M-300 162L2 111 35 126 111 72 192 147 278 102 302 122 360 77 440 140 700 161V240H-300Z"/>
+</g><path fill="var(--ridge,#46789a)" d="M-300 162L2 111 35 126 111 72 192 147 278 102 302 122 360 77 440 140 700 161V240H-300Z"/>
 <path fill="#96c9db" d="M79 95L111 72 146 105 113 89 104 98 102 90ZM333 98L360 77 391 102 362 91 352 95 354 89Z"/>
-<path fill="#205074" d="M-300 160L-60 155 32 90 140 172 258 135 310 159 416 103 700 166V240H-300Z"/>
+<path fill="var(--near,#205074)" d="M-300 160L-60 155 32 90 140 172 258 135 310 159 416 103 700 166V240H-300Z"/>
 <path fill="#133755" d="M-300 161Q80 140 165 187Q249 205 467 132L700 150V250H-300Z"/>
 <use href="#pine" x="38" y="116"/><use href="#pine" x="66" y="142"/><use href="#pine" x="346" y="131"/><use href="#pine" x="375" y="117"/>
-<path fill="#10243d" d="M-300 132Q30 148 102 176T406 153L700 124V260H-300Z"/>
+<path fill="var(--pines,#10243d)" d="M-300 132Q30 148 102 176T406 153L700 124V260H-300Z"/>
 <ellipse cx="200" cy="219" rx="90" ry="9" fill="#081728"/>
 <g id="pet" stroke="#0b1f37" stroke-width="5" stroke-linecap="round" fill="url(#shell)">
- <path d="M200 75V49"/><circle cx="200" cy="42" r="9" fill="#6affd0"/>
+ <path d="M200 75V49"/><circle id="colourLed" cx="200" cy="42" r="9" fill="#55738b"/>
  <rect x="145" y="195" width="48" height="22" rx="10"/><rect x="207" y="195" width="48" height="22" rx="10"/>
  <rect x="135" y="155" width="130" height="46" rx="23" fill="#ffac59"/>
  <rect x="156" y="149" width="88" height="58" rx="21"/>
- <path fill="#193854" stroke="none" d="M178 177h44v15h-44z"/><path d="M184 184h18" stroke="#4ceac3"/>
+ <path id="heartLed" fill="#193854" stroke="none" d="M200 196L188 184C182 176 193 170 200 178C207 170 218 176 212 184Z"/>
  <rect x="103" y="95" width="194" height="44" rx="15" fill="#ffa94e"/>
  <rect x="119" y="62" width="162" height="105" rx="41"/>
  <path d="M163 72H227" stroke="#fff" stroke-width="4"/>
  <rect x="133" y="83" width="134" height="73" rx="31" fill="#0b2136" stroke="#567693" stroke-width="3"/>
- <g id="eyes" fill="#75ffdf" stroke="none"><rect x="160" y="108" width="19" height="32" rx="9"/><rect x="221" y="108" width="19" height="32" rx="9"/></g>
- <path id="smile" d="M189 145Q200 155 211 145" stroke="#75ffdf" stroke-width="4" fill="none"/>
+ <image id="visor" x="144" y="91" width="112" height="56"/>
 </g></svg></div>
+<canvas id="mirror" width="128" height="64" hidden></canvas>
+<div id="bulbs"><button id="heartBtn">♥ Heart</button><button id="colourBtn">✦ Colour</button><button id="bothBtn">All on</button></div>
 <div class="pair"><article style="background:#153449"><h3>Weather</h3><strong id="temp">—</strong><small id="conditions">Waiting for sync</small><button class="full" onclick="go('More')">Details</button></article>
 <article style="background:#1d2d4d"><h3 id="phase">Focus</h3><strong id="miniTime">25:00</strong><small id="timerStatus">Ready</small><button class="full" onclick="go('Focus')">Timer</button></article></div>
 <section><h2>On your desk</h2><div class="grid" id="pages"></div><div id="homeControls"></div>
@@ -133,7 +151,7 @@ function button(parent,title,action){
 for(let [tab,path] of Object.entries(paths)){
  let b=button('nav',tab,()=>go(tab));b.id='nav'+tab;b.insertAdjacentHTML('afterbegin','<svg viewBox="0 0 24 24"><path d="'+path+'"/></svg>')
 }
-function go(tab){for(let k in paths){$(k).hidden=k!==tab;$('nav'+k).classList.toggle('on',tab===k)}current=tab;scrollTo(0,0)}
+function go(tab){for(let k in paths){$(k).hidden=k!==tab;$('nav'+k).classList.toggle('on',tab===k)}current=tab;scrollTo(0,0);if(tab==='Music')send({9:6,10:0,39:1})}
 go(current);
 window.finishRequest=(id,result)=>{let entry=pending.get(id);if(entry){pending.delete(id);entry(result)}};
 async function api(path,body){
@@ -159,8 +177,9 @@ function control(box,p,title,options,min=0,type='range'){
  row.append(el);$(box).append(row)
 }
 const pages=['Face','Clock','Note','Status','Weather','Focus','Music','Alerts'];
-pages.forEach((name,i)=>{
- let b=button('pages',name,()=>send({9:i,10:0,39:1}));
+const pageOrder=[0,1,6,2,3,4,5,7];
+pageOrder.forEach(i=>{
+ let b=button('pages',pages[i],()=>send({9:i,10:0,39:1}));
  let icon=document.createElement('span');icon.textContent=['🤖','🕒','📝','📶','🌤️','🎯','🎵','🔔'][i];b.prepend(icon)
 });
 for(let icon of ['😎','😄','🤖','🔥','⚡','🎯','❤️','⭐','🎵','☕','🌙','🚀']){
@@ -174,9 +193,9 @@ control('personality',14,'Motion pack',20);
 control('screen','hour12','Clock format',['24 hour','12 hour']);
 control('screen',4,'Brightness',255,1);control('screen',12,'Theme',['Classic','Frame','Dots','Underline','Bubbles','Stars','Plus','Bot','Brackets','Waves']);
 control('screen',6,'Rotation',['0°','90°','180°','270°']);control('screen',7,'Invert',1);
-control('lights',38,'Preset',['Individual','Heart','Colour','Both','Off']);control('lights',1,'Colour LED',1);control('lights',2,'Heart LED',1);
+control('lights',38,'Preset',['Individual','Heart','Colour','Both','Off']);
 control('minutes',19,'Minutes',120,5,'number');control('interval',22,'Interval (min)',1440,1,'number');
-control('musicMode',16,'Music gestures',1);
+control('musicMode',16,'Show Music on OLED',1);
 [15,25,45].forEach(n=>button('presets',n+' min',()=>send({19:n})));
 const clock=n=>String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');
 function timerAction(){send({20:s[29]===1||s[29]===3?2:1})}
@@ -190,22 +209,57 @@ function displayTime(){
 }
 setInterval(displayTime,500);
 const names='Calm Happy Sad Wink Angry Sleepy Dizzy Love Curious Serious Tired Surprised Tiny Puzzled Rings Plus Left Right Up Down Worried Glasses Tears Robot'.split(' ');
-let initial=true;
+let initial=true,lightBits=0,lastPixels='',mirrorBusy=false;
+function showLights(preset,colour,heart){
+ lightBits=preset?(preset&3):(+heart+2*colour);
+ $('heartBtn').setAttribute('aria-pressed',!!(lightBits&1));
+ $('colourBtn').setAttribute('aria-pressed',!!(lightBits&2));
+ $('bothBtn').textContent=lightBits?'All off':'All on'
+}
+function setLights(bits){send({38:bits||4,10:0})}
+$('heartBtn').onclick=()=>setLights(lightBits^1);
+$('colourBtn').onclick=()=>setLights(lightBits^2);
+$('bothBtn').onclick=()=>setLights(lightBits?0:3);
+$('sky').onclick=()=>{let m=$('mirror');m.hidden=!m.hidden;$('sky').setAttribute('aria-expanded',!m.hidden)};
+$('sky').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('sky').click()}};
+function paint(raw,rot,invert){
+ let key=rot+':'+invert+':'+raw;if(lastPixels===key)return;
+ let bytes=atob(raw),canvas=$('mirror'),ctx=canvas.getContext('2d');
+ let w=canvas.width=rot%2?64:128,h=canvas.height=rot%2?128:64;
+ let pixels=ctx.createImageData(w,h);
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+   let a=[x,127-y,127-x,y][rot],b=[y,x,63-y,63-x][rot];
+   let on=bytes.length&&(((bytes.charCodeAt(a+128*(b>>3))>>(b&7))&1)^invert);
+   if(on)pixels.data.set([117,255,223,255],4*(y*w+x))
+ }
+ ctx.putImageData(pixels,0,0);$('visor').setAttribute('href',canvas.toDataURL());lastPixels=key
+}
+function highlight(page){
+ Array.from($('pages').children).forEach((el,i)=>el.classList.toggle('on',page===pageOrder[i]))
+}
+async function stream(){
+ if(current!=='Home'||document.hidden||installing||busy||mirrorBusy||!s.length||!info.mirror)return;
+ mirrorBusy=true;let rev=version;
+ try{
+  let [shown,rot,invert,heart,colour,locked,page,face,preset,c,h,raw]=JSON.parse(await api('/live'));
+  if(rev!==version||installing)return;
+  paint(raw,rot,invert);highlight(page);showLights(preset,c,h);
+  $('heartLed').classList.toggle('lit',!!heart);$('colourLed').classList.toggle('lit',!!colour);
+  $('mood').textContent=locked?'Pair on the OLED':!raw?'OLED off':shown<0?'Device notice':shown===0?names[face]+' · Face':pages[shown]+' · Live';
+ }catch{paint('',0,0);$('mood').textContent='Display reconnecting…'}finally{mirrorBusy=false}
+}
+setInterval(stream,220);
 function draw(){
  for(let [p,fn] of Object.entries(controls))fn(p==='idle'?info.seconds:p==='hour12'?info.hour12||0:s[p]);
  $('version').textContent='FW '+(info.firmware||'—');
  updateClock();
- Array.from($('pages').children).forEach((el,i)=>el.classList.toggle('on',s[9]===i));
+ highlight(s[9]);showLights(s[38],s[1],s[2]);
  $('greet').textContent=s[10]?'Sleep mode':s[29]===1?'Let’s focus':s[33]===1?'Now playing':'Hey, buddy';
- $('mood').textContent=names[info.face]+'  ·  '+pages[s[9]]+(info.percent>=0?'  ·  '+info.percent+'%':'');
- $('eyes').style.animation=(s[10]||info.face===5||!s[5])?'none':'';
- $('eyes').style.transform=s[10]||info.face===5?'scaleY(.12)':'';
- $('pet').style.animation=s[5]?'':'none';
- $('smile').setAttribute('d',[2,10,20,22].includes(info.face)?'M190 150Q200 141 210 150':'M189 145Q200 155 211 145');
+ if(!info.mirror)$('mood').textContent='Update firmware to mirror';
  $('temp').textContent=info.temp?info.temp+'°C':'—';
  $('conditions').textContent=info.sky||'Waiting for sync';
  $('weatherStatus').textContent=(info.city.split('|')[0]||'Choose a city')+' · '+(info.temp?info.temp+'°C '+info.sky+' · '+(info.observed?new Date(info.observed*1000).toLocaleString():'Last reading'):'No reading yet');
- $('track').textContent=info.song||'No track';$('artist').textContent=info.artist||'Connect a phone to share track details';
+ $('track').textContent=info.song||'No track';$('artist').textContent=info.artist||'Start Windows Media or allow Android notification access';
  $('trackProgress').value=s[36]?s[35]/s[36]:0;
  $('ble').textContent=s[18]?'Bluetooth connected':'Pair with Desk Buddy in Bluetooth settings';
  $('links').textContent=(info.cloud?'Blynk online':'Blynk offline')+' · '+$('ble').textContent;
@@ -269,6 +323,8 @@ $('files').onchange=async e=>{
 $('upload').onclick=async()=>{try{await api('/frames',hex);toast('Custom eyes saved');refresh()}catch(e){toast(e.message)}};
 $('exportPack').onclick=()=>{if(native)return native.save(hex);let a=document.createElement('a');a.href='data:text/plain,'+hex;a.download='eyes.hex';a.click()};
 function updateClock(){
+ let hr=(new Date(Date.now()+19800000)).getUTCHours();
+ $('sky').dataset.day=hr<5||hr>=20?'night':hr<12?'morning':hr<17?'afternoon':'evening';
  $('now').textContent=new Date().toLocaleTimeString('en-US',{timeZone:'Asia/Kolkata',hour12:!!info.hour12,hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:info.hour12?'h12':'h23'})
 }
 setInterval(updateClock,1000);

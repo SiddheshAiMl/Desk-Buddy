@@ -5,7 +5,17 @@ Adafruit_SSD1306 oled(128, 64, &Wire, -1);
 NimBLECharacteristic *media;
 bool screen, online, dirty;
 String password, msg[40], cloudToken;
-const char *firmwareVersion = "0.4";
+const char *firmwareVersion = "0.5.1";
+// Visual order is independent of the saved and Blynk page IDs.
+const uint8_t pageOrder[] = {0,1,6,2,3,4,5,7};
+int pageIndex(int id) {
+  for (int i = 0; i < 8; ++i) if (pageOrder[i] == id) return i;
+  return 0;
+}
+uint32_t laptopSeen, phoneSeen;
+bool laptopActive, laptopBluetooth;
+bool heartLit, colourLit, privateFrame;
+int visiblePage;
 int picker = -1;
 uint32_t pickedAt;
 String location, pairing;
@@ -123,10 +133,20 @@ void configureScreen() {
 bool persistent(int p) {
   return p <= 16 || p == 19 || p == 21 || p == 22 || p == 38 || p == 39;
 }
+void syncMusicMode() {
+  int enabled = v[9] == 6;
+  if (v[16] == enabled) return;
+  v[16] = enabled;
+  if (Blynk.connected()) Blynk.virtualWrite(16, enabled);
+}
 void change(int p, String value) {
   if (p < 0 || p >= 40 || p == 18 || p == 25 || p == 26 || p == 27 || p == 28 ||
       p == 29)
     return;
+  if ((p == 1 || p == 2) && v[38]) {
+    v[1] = (v[38] & 2) != 0;
+    v[2] = (v[38] & 1) != 0;
+  }
   if (!maximum[p] || p == 23) {
     size_t end = min(size_t(96), size_t(value.length()));
     while (end && end < value.length() && (value[end] & 0xc0) == 0x80) end--;
@@ -191,12 +211,21 @@ void change(int p, String value) {
     }
     v[p] = 0;
   }
+  if (p == 8 || p == 9 || p == 16 || p == 20) syncMusicMode();
   if (p == 21 || p == 22) reminder = millis();
   if (p == 37) {
     notice = millis() + 8000;
     respond(11);
   }
   if (p == 1 || p == 2) v[38] = 0;
+  if (p == 38 && v[38]) {
+    v[1] = (v[38] & 2) != 0;
+    v[2] = (v[38] & 1) != 0;
+    if (Blynk.connected()) {
+      Blynk.virtualWrite(1, v[1]);
+      Blynk.virtualWrite(2, v[2]);
+    }
+  }
   if (persistent(p)) {
     changed = millis();
     dirty = true;
@@ -262,23 +291,28 @@ void gesture(int taps, int duration) {
   if (picker >= 0) {
     pickedAt = millis();
     if (duration >= 1000) picker = -1;
-    else if (taps == 1) picker = (picker + 1) % 10;
-    else if (taps == 3) picker = (picker + 9) % 10;
+      else if (taps == 1) picker = (picker + 1) % 14;
+      else if (taps == 3) picker = (picker + 13) % 14;
     else if (taps == 2) {
       int choice = picker;
       picker = -1;
       if (choice == 8) local(10, 1);
       else if (choice == 9) local(39, 0);
-      else {
-        if (v[16] != (choice == 6)) local(16, choice == 6);
-        local(9, choice);
-      }
+        else if (choice == 10) local(38, 3);
+        else if (choice == 11) local(38, 4);
+        else if (choice >= 12) {
+          int preset = v[38];
+          bool a = preset ? preset == 1 || preset == 3 : v[2];
+          bool b = preset ? preset == 2 || preset == 3 : v[1];
+          int bits = (a + 2 * b) ^ (choice == 12 ? 1 : 2);
+          local(38, bits ? bits : 4);
+        } else local(9, pageOrder[choice]);
     }
     return;
   }
   if (duration >= 3000) {
     pickedAt = millis();
-    picker = v[9];
+    picker = pageIndex(v[9]);
     return;
   }
   if (duration >= 1000) {
@@ -302,7 +336,7 @@ void gesture(int taps, int duration) {
     local(9, 0);
     respond(7);
   } else
-    local(9, (v[9] + 1) % 8);
+    local(9, pageOrder[(pageIndex(v[9]) + 1) % 8]);
 }
 void touch(uint32_t now) {
   if (picker >= 0 && now - pickedAt >= 15000) picker = -1;
@@ -364,6 +398,7 @@ void setup() {
   }
   v[0] = v[15] = 1;
   if (v[9] == 5) v[9] = 0;
+  v[16] = v[9] == 6;
   countFrames = prefs.getBytesLength("frames") / 128;
   if (countFrames) prefs.getBytes("frames", frames, sizeof frames);
   Wire.begin(4, 5);
@@ -388,6 +423,10 @@ void loop() {
   touch(now);
   now = millis();
   v[18] = NimBLEDevice::getServer()->getConnectedCount() > 0;
+  if (laptopActive && ((laptopBluetooth && !v[18]) || now - laptopSeen > 15000)) {
+    laptopActive = false;
+    for (int i = 30; i <= 36; ++i) change(i, "");
+  }
   if (peerResults) monitorBluetooth(now);
   v[25] = WiFi.isConnected();
   if (v[25] != online) {
@@ -419,6 +458,7 @@ void loop() {
           v[29] = 0;
           if (v[9] == 5) {
             v[9] = previousPage;
+            syncMusicMode();
             sendValue(9);
           }
           pausedBreak = false;

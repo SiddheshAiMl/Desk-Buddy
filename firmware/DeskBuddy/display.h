@@ -116,14 +116,18 @@ void render(uint32_t now) {
                       : v[2] && (!v[0] || f != 7 || now % 900 < 600);
   bool rgb = lights ? lights == 2 || lights == 3
                     : v[1] && (!v[0] || f != 1 || now % 1200 < 900);
-  digitalWrite(3, !v[10] && heart);
-  digitalWrite(6, !v[10] && rgb);
+  heartLit = !v[10] && heart;
+  colourLit = !v[10] && rgb;
+  digitalWrite(3, heartLit);
+  digitalWrite(6, colourLit);
   if (!screen || !v[39]) return;
   oled.clearDisplay();
   oled.setTextWrap(false);
   oled.setTextColor(1);
   int w = oled.width(), mid = oled.height() / 2;
-  if (pairing.length()) {
+  privateFrame = pairing.length() > 0;
+  visiblePage = -1;
+  if (privateFrame) {
     lineAt("PAIR", mid - 26);
     lineAt(pairing, mid - 8, w == 128 ? 2 : 1);
     lineAt(String(60 - (now - pairStart) / 1000UL) + "s", mid + 17);
@@ -131,9 +135,10 @@ void render(uint32_t now) {
     return;
   }
   if (picker >= 0) {
-    const char *items[] = {"Face", "Clock", "Note", "Status", "Weather",
-                           "Focus", "Music", "Alerts", "Sleep", "OLED off"};
-    lineAt(String(picker + 1) + " / 10", mid - 29);
+    const char *items[] = {"Face", "Clock", "Music", "Note", "Status", "Weather",
+                           "Focus", "Alerts", "Sleep", "OLED off",
+                           "Lights on", "Lights off", "Heart LED", "Colour LED"};
+    lineAt(String(picker + 1) + " / 14", mid - 29);
     lineAt(items[picker], mid - 14, w == 128 ? 2 : 1);
     lineAt("1x Next", mid + 8);
     lineAt("2x Open", mid + 20);
@@ -153,6 +158,7 @@ void render(uint32_t now) {
     return;
   }
   int page = v[10] ? 0 : int32_t(notice - now) > 0 ? 7 : v[9];
+  visiblePage = page;
   const char* titles[] = {"",        "CLOCK", "MESSAGE", "STATUS",
                           "WEATHER", "FOCUS", "MUSIC",   "ALERT"};
   if (page) {

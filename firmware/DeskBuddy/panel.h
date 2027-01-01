@@ -1,4 +1,5 @@
 #include "page.h"
+#include <base64.h>
 String quoted(String value) {
   value.replace("\\", "\\\\");
   value.replace("\"", "\\\"");
@@ -93,10 +94,46 @@ void panel() {
         ",\"note\":" + quoted(msg[8]) + ",\"reminder\":" + quoted(msg[21]) +
         ",\"song\":" + quoted(msg[30]) + ",\"artist\":" + quoted(msg[31]) +
         ",\"hour12\":" + int(hour12) +
-        ",\"firmware\":" + quoted(firmwareVersion) +
+        ",\"mirror\":1,\"firmware\":" + quoted(firmwareVersion) +
         ",\"ota\":" + int(Firmware::enabled()) +
         ",\"cloud\":" + int(Blynk.connected()) + "}";
     web.send(200, "application/json", json);
+  });
+  web.on("/live", HTTP_GET, [] {
+    if (!authorized()) return;
+    // Never expose the pairing code, including between dismissal and redraw.
+    bool hidden = privateFrame || pairing.length();
+    bool mirror = screen && v[39] && !hidden;
+    String frame = "[";
+    frame.reserve(1460);
+    for (int n : {visiblePage, v[6], v[7], int(heartLit), int(colourLit),
+                  int(hidden), v[9], v[10] ? 5 : mood, v[38], v[1], v[2]})
+      frame += String(n) + ",";
+    frame += "\"";
+    if (mirror) frame += base64::encode(oled.getBuffer(), 1024);
+    frame += "\"]";
+    web.sendHeader("Cache-Control", "no-store");
+    web.send(200, "application/json", frame);
+  });
+  web.on("/windows", HTTP_POST, [] {
+    if (!authorized()) return;
+    bool bluetooth = web.arg("wifi") != "1";
+    if ((bluetooth && !v[18]) || !web.arg("30").length() ||
+        (web.arg("33") != "1" && web.arg("33") != "2")) {
+      web.send(409, "text/plain", "Check Bluetooth or session");
+      return;
+    }
+    // Keep an active Android player ahead of a Wi-Fi-only Windows session.
+    if (!bluetooth && !laptopActive && v[33] == 1 && millis() - phoneSeen < 15000) {
+      web.send(200, "text/plain", "Phone");
+      return;
+    }
+    laptopBluetooth = bluetooth;
+    // Keep the laptop's session out of the cloud.
+    laptopSeen = millis();
+    laptopActive = true;
+    for (int p = 30; p <= 36; ++p) change(p, web.arg(String(p)));
+    web.send(200, "text/plain", "OK");
   });
   web.on("/state", HTTP_GET, [] {
     if (!authorized()) return;
@@ -109,8 +146,13 @@ void panel() {
   });
   web.on("/set", HTTP_POST, [] {
     if (!authorized()) return;
+    if (laptopActive && !laptopBluetooth && web.arg("33") == "1" &&
+        web.hasArg("30")) laptopActive = false;
+    if (!laptopActive && web.hasArg("35")) phoneSeen = millis();
     for (int i = 0; i < web.args(); i++) {
       String name = web.argName(i);
+      if (laptopActive && (name == "cover" ||
+          (name.toInt() >= 30 && name.toInt() <= 36))) continue;
       if (name == "hour12") {
         hour12 = web.arg(i) == "1";
         prefs.putBool("hour12", hour12);
@@ -167,6 +209,11 @@ void panel() {
           (p >= 25 && p <= 29))
         continue;
       change(p, web.arg(i));
+      if (p == 9 || p == 16) {
+        picker = -1;
+        notice = 0;
+        bannerCount = 0;
+      }
       if (p < 37 && p != 17 && p != 20 && p != 35) sendValue(p);
     }
     web.send(200, "text/plain", "OK");
