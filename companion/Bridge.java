@@ -52,18 +52,43 @@ public class Bridge extends NotificationListenerService {
     onListenerDisconnected();
     super.onDestroy();
   }
+  static String reaction(String pkg, String category) {
+    if (pkg.contains("calendar") || "event".equals(category) || "reminder".equals(category))
+      return "calendar";
+    if (pkg.contains("mail") || pkg.contains("outlook") || pkg.equals("com.google.android.gm")
+        || "email".equals(category)) return "mail";
+    if (pkg.contains("instagram") || pkg.contains("snapchat") || pkg.contains("facebook.katana")
+        || pkg.contains("reddit") || "social".equals(category)) return "social";
+    if (pkg.contains("steam") || pkg.contains("games") || pkg.contains("xbox")) return "game";
+    if (pkg.contains("whatsapp") || pkg.contains("telegram") || pkg.contains("discord")
+        || pkg.contains("messaging") || "msg".equals(category) || "call".equals(category))
+      return "chat";
+    return "ping";
+  }
+  long lastReaction;
   public void onNotificationPosted(StatusBarNotification sbn) {
-    if (worker == null || worker.isShutdown()
-        || !sbn.getPackageName().equals(getSharedPreferences("device", 0).getString("alerts", "")))
-      return;
-    CharSequence title = sbn.getNotification().extras.getCharSequence("android.title");
-    if (title != null)
-      worker.execute(() -> {
-        try {
-          Main.post(this, "37=" + enc(title.toString()));
-        } catch (Exception ignored) {
-        }
-      });
+    if (worker == null || worker.isShutdown()) return;
+    String pkg = sbn.getPackageName();
+    android.app.Notification n = sbn.getNotification();
+    android.content.SharedPreferences prefs = getSharedPreferences("device", 0);
+    boolean titles = pkg.equals(prefs.getString("alerts", ""));
+    boolean react = prefs.getBoolean("reactions", true) && !sbn.isOngoing()
+        && (n.flags & android.app.Notification.FLAG_GROUP_SUMMARY) == 0
+        && !"transport".equals(n.category) && !"progress".equals(n.category)
+        && !"service".equals(n.category) && !pkg.equals(getPackageName());
+    long now = SystemClock.elapsedRealtime();
+    if (react && lastReaction != 0 && now - lastReaction < 8000) react = false;
+    if (react) lastReaction = now;
+    String signal = react ? reaction(pkg, n.category) : "";
+    CharSequence title = titles ? n.extras.getCharSequence("android.title") : null;
+    if (signal.isEmpty() && title == null) return;
+    worker.execute(() -> {
+      try {
+        String data = signal.isEmpty() ? "" : "notify=" + signal;
+        if (title != null) data += (data.isEmpty() ? "" : "&") + "37=" + enc(title.toString());
+        Main.post(this, data);
+      } catch (Exception ignored) {}
+    });
   }
   void update() {
     if (getSharedPreferences("device", 0).getString("ip", "").isEmpty())

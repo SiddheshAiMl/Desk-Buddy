@@ -5,14 +5,18 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.webkit.*;
 import android.widget.*;
+import android.hardware.*;
 import org.json.JSONObject;
 import java.util.concurrent.*;
 
-public class Dashboard extends Activity {
+public class Dashboard extends Activity implements SensorEventListener {
   final ExecutorService io = Executors.newSingleThreadExecutor();
   WebView web;
   ValueCallback<Uri[]> files;
   String export;
+  SensorManager sensors;
+  long lastPulse, lastShake;
+  int pulses;
   public void onCreate(Bundle state) {
     super.onCreate(state);
     getWindow().getDecorView().setSystemUiVisibility(0);
@@ -70,6 +74,31 @@ public class Dashboard extends Activity {
   public void onStart() {
     super.onStart();
     new Thread(() -> Weather.sync(this)).start();
+  }
+  @Override public void onResume() {
+    super.onResume();
+    sensors = getSystemService(SensorManager.class);
+    Sensor motion = sensors == null ? null : sensors.getDefaultSensor(Sensor.TYPE_ACCELEROMETER);
+    if (motion != null)
+      sensors.registerListener(this, motion, SensorManager.SENSOR_DELAY_GAME);
+  }
+  @Override public void onPause() {
+    if (sensors != null) sensors.unregisterListener(this);
+    pulses = 0;
+    super.onPause();
+  }
+  @Override public void onAccuracyChanged(Sensor sensor, int accuracy) {}
+  @Override public void onSensorChanged(SensorEvent event) {
+    float x = event.values[0], y = event.values[1], z = event.values[2];
+    long now = event.timestamp / 1000000;
+    // Three distinct acceleration peaks above roughly 2g.
+    if (x*x + y*y + z*z < 400 || now-lastPulse < 120 || now-lastShake < 4500) return;
+    if (now-lastPulse > 450) pulses = 0;
+    lastPulse = now;
+    if (++pulses < 3) return;
+    pulses = 0;
+    lastShake = now;
+    if (!io.isShutdown()) io.execute(() -> Main.post(this, "shake=1"));
   }
   public class Panel {
     @JavascriptInterface

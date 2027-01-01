@@ -122,6 +122,13 @@ summary{font-weight:700;cursor:pointer;padding:9px 0}
 <section><h2>Reminders</h2><input id="reminder" class="wide" maxlength="96" placeholder="Time for a stretch"><div id="interval"></div><div class="pair"><button class="primary" onclick="send({21:$('reminder').value})">Save</button><button onclick="$('reminder').value='';send({21:''})">Clear</button></div></section></main>
 <main id="Style" hidden>
 <section><h2>Personality</h2><p>Faces change on their own. Tap once for a smile or twice for heart eyes.</p><div id="personality"></div></section>
+<section id="routines" hidden><h2>Daily rituals</h2>
+<p>After five minutes of laptop inactivity, Buddy looks around and naps on Face. Use the laptop again or tap Buddy to say hello. After two hours away, you get an extra welcome.</p>
+<p>Try three separate single taps in six seconds for a grumpy face. Six rapid taps make Buddy dizzy. With the Android dashboard open, you can also shake your phone.</p>
+<h3>Birthday</h3><p>Buddy remembers the day and month on this device and celebrates with a cake.</p>
+<label>Month<select id="birthMonth"></select></label>
+<label>Day<input type="number" inputmode="numeric" min="1" max="31" id="birthDay" placeholder="Day"></label>
+<button id="saveBirth" class="primary full">Save birthday</button></section>
 <section><h2>Display</h2><div id="screen"></div></section>
 <section><h2>Desk lights</h2><div id="lights"></div></section>
 <section><h2>Custom eyes</h2><p>Pick up to eight pictures or a saved .hex pack. Light pixels glow. Saving replaces the previous pack.</p><input class="wide" type="file" accept="image/*,.hex,text/plain" multiple id="files"><div class="pair"><canvas width="32" height="32" id="preview"></canvas><button id="upload" disabled>Use eyes</button><button disabled id="exportPack">Export</button></div></section>
@@ -190,6 +197,12 @@ control('personality','idle','Idle seconds',900,15,'number');
 control('personality',5,'Animate',1);control('personality',13,'Motion speed',10,1);
 control('personality',11,'Eye style',['Soft','Round','Square','Narrow','Custom']);
 control('personality',14,'Motion pack',20);
+['Disabled','January','February','March','April','May','June','July','August','September','October','November','December'].forEach((m,i)=>$('birthMonth').add(new Option(m,i)));
+$('saveBirth').onclick=async()=>{
+ const m=Number($('birthMonth').value),d=Number($('birthDay').value);
+ if(m&&(!Number.isInteger(d)||d<1||d>new Date(2000,m,0).getDate()))return toast('Check the day for that month');
+ if(await send({birthday:m?100*m+d:0}))toast(m?'Birthday saved on Buddy':'Birthday cleared')
+};
 control('screen','hour12','Clock format',['24 hour','12 hour']);
 control('screen',4,'Brightness',255,1);control('screen',12,'Theme',['Classic','Frame','Dots','Underline','Bubbles','Stars','Plus','Bot','Brackets','Waves']);
 control('screen',6,'Rotation',['0°','90°','180°','270°']);control('screen',7,'Invert',1);
@@ -251,14 +264,14 @@ async function stream(){
  mirrorBusy=true;let rev=version;
  try{
   let url=info.mirror>=2&&frameId!=null?'/live?since='+frameId:'/live';
-  let [shown,rot,invert,heart,colour,locked,page,face,preset,c,h,raw,id]=JSON.parse(await api(url));
+  let [shown,rot,invert,heart,colour,locked,page,face,preset,c,h,raw,id,reaction]=JSON.parse(await api(url));
   if(rev!==version||installing)return;
   if(raw===null)raw=mirrorPixels;
   else mirrorPixels=raw;
   frameId=raw?id:null;
   paint(raw,rot,invert);highlight(page);showLights(preset,c,h);
   $('heartLed').classList.toggle('lit',!!heart);$('colourLed').classList.toggle('lit',!!colour);
-  $('mood').textContent=locked?'Pair on the OLED':!raw?'OLED off':shown<0?'Device notice':shown===0?names[face]+' · Face':pages[shown]+' · Live';
+  $('mood').textContent=locked?'Pair on the OLED':!raw?'OLED off':shown<0?'Device notice':reaction||(shown===0?names[face]+' · Face':pages[shown]+' · Live');
  }catch{frameId=null;mirrorPixels='';paint('',0,0);$('mood').textContent='Display reconnecting…'}finally{mirrorBusy=false}
 }
 setInterval(stream,220);
@@ -278,6 +291,10 @@ function draw(){
  $('links').textContent=(info.cloud?'Blynk online':'Blynk offline')+' · '+$('ble').textContent;
  $('fw').textContent='Desk Buddy '+(info.firmware||'')+(info.ota?' · Signed Wi-Fi updates':' · USB setup required');
  $('ota').hidden=!info.ota;
+ if($('routines').hidden&&info.birthday!=null){
+   $('birthMonth').value=Math.floor(info.birthday/100);$('birthDay').value=info.birthday%100||'';
+   $('routines').hidden=false
+ }
  if(initial){$('note').value=info.note;$('reminder').value=info.reminder;initial=false}
  displayTime()
 }

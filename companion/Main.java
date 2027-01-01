@@ -96,6 +96,15 @@ public class Main extends Activity {
     label("If discovery fails, use the IP on the OLED Status page. Local HTTP is unencrypted.", 14);
     label("Name shown on the OLED", 15);
     EditText name = input("Phone name", prefs.getString("nickname", android.os.Build.MODEL));
+    label("Notification reactions", 18);
+    CheckBox reactions = new CheckBox(this);
+    reactions.setText("Send reaction categories to Buddy");
+    reactions.setTextColor(0xffedf6ff);
+    reactions.setChecked(prefs.getBoolean("reactions", true));
+    reactions.setOnCheckedChangeListener((button, checked) ->
+        prefs.edit().putBoolean("reactions", checked).apply());
+    root.addView(reactions);
+    label("With notification access, Buddy reacts to chat, mail, social, calendar, game and other alerts. Only the selected app below can share titles.", 14);
     label("Optional notification titles", 18);
     EditText app = input("Android package name", prefs.getString("alerts", ""));
     label(
