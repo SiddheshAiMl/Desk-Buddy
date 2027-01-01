@@ -83,10 +83,9 @@ void panel() {
   web.on("/personality", HTTP_GET, [] {
     if (!authorized()) return;
     String json =
-        String("{\"seconds\":") + idleSeconds + ",\"face\":" +
-        (v[10]  ? 5
-         : v[0] ? mood
-                : v[3]) +
+        String("{\"seconds\":") + idleSeconds + ",\"face\":" + shownMood +
+        ",\"birthday\":" + brain.birthday +
+        ",\"reaction\":" + quoted(sceneName(shownReaction)) +
         ",\"elapsed\":" + ((millis() - lastFace) / 1000UL) +
         ",\"millivolts\":" + batteryMv + ",\"percent\":" + batteryPct +
         ",\"city\":" + quoted(location) + ",\"temp\":" + quoted(msg[23]) +
@@ -120,7 +119,7 @@ void panel() {
     bool same = mirror && web.arg("since") == String(Refresh::revision);
     frame.reserve(same || !mirror ? 100 : 1460);
     for (int n : {visiblePage, v[6], v[7], int(heartLit), int(colourLit),
-                  int(hidden), v[9], v[10] ? 5 : mood, v[38], v[1], v[2]})
+                  int(hidden), v[9], shownMood, v[38], v[1], v[2]})
       frame += String(n) + ",";
     if (same) {
       frame += "null";
@@ -132,12 +131,20 @@ void panel() {
     // A blank or private screen invalidates the client's cached pixels.
     frame += ",";
     frame += mirror ? String(Refresh::revision) : String("null");
+    frame += "," + quoted(sceneName(shownReaction));
     frame += "]";
     web.sendHeader("Cache-Control", "no-store");
     web.send(200, "application/json", frame);
   });
   web.on("/windows", HTTP_POST, [] {
     if (!authorized()) return;
+    if (web.arg("away") == "0" || web.arg("away") == "1") {
+      brain.report(web.arg("away") == "1", web.arg("low") == "1", millis());
+      if (!web.hasArg("30")) {
+        web.send(200, "text/plain", "OK");
+        return;
+      }
+    }
     bool bluetooth = web.arg("wifi") != "1";
     if ((bluetooth && !v[18]) || !web.arg("30").length() ||
         (web.arg("33") != "1" && web.arg("33") != "2")) {
@@ -167,11 +174,49 @@ void panel() {
   });
   web.on("/set", HTTP_POST, [] {
     if (!authorized()) return;
+    uint32_t now = millis();
+    if (web.hasArg("9") || web.hasArg("16") || web.hasArg("20") ||
+        web.hasArg("10") || web.hasArg("39") || web.hasArg("8")) {
+      brain.attention(now);
+      brain.cancel(); // explicit commands have priority
+    }
     if (laptopActive && !laptopBluetooth && web.arg("33") == "1" &&
         web.hasArg("30")) laptopActive = false;
     if (!laptopActive && web.hasArg("35")) phoneSeen = millis();
     for (int i = 0; i < web.args(); i++) {
       String name = web.argName(i);
+      if (name == "birthday") {
+        int date = web.arg(i).toInt();
+        if (web.arg(i) != String(date) || !birthdayValid(date)) {
+          web.send(400, "text/plain", "Invalid month or day");
+          return;
+        }
+        if (brain.birthday != date) {
+          if (!prefs.putInt("birthday", date)) {
+            web.send(500, "text/plain", "Could not save birthday");
+            return;
+          }
+          brain.birthday = date;
+          brain.birthdayDay = 0;
+        }
+        continue;
+      }
+      if (name == "shake") {
+        brain.attention(now);
+        brain.show(Reaction::Dizzy, now, 3600);
+        continue;
+      }
+      if (name == "notify") {
+        String kind = web.arg(i);
+        Reaction event = kind == "chat" ? Reaction::Chat
+                       : kind == "mail" ? Reaction::Mail
+                       : kind == "social" ? Reaction::Social
+                       : kind == "calendar" ? Reaction::Calendar
+                       : kind == "game" ? Reaction::Game : Reaction::Ping;
+        if (brain.effect != Reaction::Win && brain.effect != Reaction::Birthday)
+          brain.show(event, now, 2600);
+        continue;
+      }
       if (laptopActive && (name == "cover" ||
           (name.toInt() >= 30 && name.toInt() <= 36))) continue;
       if (name == "hour12") {

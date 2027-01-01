@@ -1,11 +1,16 @@
 #include <math.h>
+#include "personality.h"
+#include "reaction_checks.h"
+Personality brain;
+Reaction shownReaction = Reaction::Normal;
+int shownMood;
 Preferences prefs;
 WebServer web(80);
 Adafruit_SSD1306 oled(128, 64, &Wire, -1);
 NimBLECharacteristic *media;
 bool screen, online, dirty;
 String password, msg[40], cloudToken;
-const char *firmwareVersion = "0.6";
+const char *firmwareVersion = "0.7";
 // 80 MHz keeps the ESP32-C3's Wi-Fi and BLE clock requirements intact.
 // Restore the original speed for TLS setup and flash verification.
 class BurstClock {
@@ -98,6 +103,21 @@ uint8_t cover[128];
 bool hasCover = false;
 int countFrames;
 #include "connections.h"
+void updatePersonality(uint32_t now) {
+  bool awake = !v[10] && v[39] && !pairing.length() && picker < 0;
+  brain.update(now, awake, v[9] == 0 && !v[29], v[33] == 1);
+  static uint32_t check;
+  if (!awake || v[29] || bannerCount || int32_t(notice-now)>0 ||
+      now - check < 3000) return;
+  check = now;
+  time_t stamp = time(nullptr);
+  if (stamp < 1700000000) return;
+  tm localTime;
+  localtime_r(&stamp, &localTime);
+  int date = (localTime.tm_mon+1)*100 + localTime.tm_mday;
+  int day = (localTime.tm_year+1900)*10000 + date;
+  brain.calendar(day, date, localTime.tm_hour, now);
+}
 void startBLE() {
   peerResults = xQueueCreate(2, sizeof(PeerName));
   NimBLEDevice::init("Desk Buddy");
@@ -276,6 +296,7 @@ void local(int p, int n) {
 }
 void gesture(int taps, int duration) {
   lastFace = millis();
+  brain.attention(lastFace);
   if (taps == 5) {
     picker = -1;
     pairing = String(100000 + esp_random() % 900000);
@@ -285,6 +306,8 @@ void gesture(int taps, int duration) {
     configureScreen();
     return;
   }
+  if (taps == 6 && !pairing.length() && picker < 0 && v[39] && !v[10])
+    brain.show(Reaction::Dizzy, lastFace, 3600);
   if (taps > 5) return;
   if (pairing.length()) {
     pairing = "";
@@ -340,6 +363,7 @@ void gesture(int taps, int duration) {
   else if (taps == 1) {
     local(9, 0);
     respond(1);
+    brain.pet(lastFace);
   }
   else if (taps == 2) {
     local(9, 0);
@@ -385,6 +409,7 @@ void setup() {
   digitalWrite(6, LOW);
   digitalWrite(3, LOW);
   prefs.begin("deskbuddy");
+  brain.birthday = prefs.getInt("birthday", 0);
   hour12 = prefs.getBool("hour12", false);
   // Seed private settings on USB installation. OTA packages omit credentials.
   if (strlen(WIFI_SSID) && !prefs.isKey("ssid")) {
@@ -456,6 +481,7 @@ void loop() {
   }
   updateMood(now);
   if (pairing.length() && now - pairStart >= 60000) pairing = "";
+  updatePersonality(now);
   checkBattery(now);
   if (v[29] == 1 || v[29] == 3) {
     while (now - tick >= 1000 && v[28] > 0) {
@@ -465,6 +491,7 @@ void loop() {
           v[29] = 3;
           v[28] = 300;
           change(37, "Time for a break");
+          brain.show(Reaction::Win, millis(), 5000);
         } else {
           v[29] = 0;
           if (v[9] == 5) {

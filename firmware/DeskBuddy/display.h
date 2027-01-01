@@ -17,11 +17,11 @@ String durationText(int seconds) {
   snprintf(out, sizeof out, "%02d:%02d", seconds / 60, seconds % 60);
   return out;
 }
-void face(int f, uint32_t now) {
+void face(int f, uint32_t now, int bounce = 0) {
   int w = oled.width(), h = oled.height(), r = w / 8;
   float t = v[5] ? now * .0004f * v[13] : 0;
   int wave = roundf(sinf(t * (1 + v[14] * .08f)) * r * .27f);
-  int cy = h / 2 - 5 + (v[14] % 3 == 1 ? wave : 0);
+  int cy = h / 2 - 5 + (v[14] % 3 == 1 ? wave : 0) + bounce;
   bool blink = v[5] && int(t * 100) % 790 > 764;
   if (v[12] == 1) oled.drawRoundRect(1, 1, w - 2, h - 2, 8, 1);
   if (v[12] == 2)
@@ -41,7 +41,7 @@ void face(int f, uint32_t now) {
       oled.fillRoundRect(x - r, y, 2 * r, 3, 1, 1);
       continue;
     }
-    if (v[11] == 4 && countFrames && f != 5) {
+    if (v[11] == 4 && countFrames && f != 5 && shownReaction == Reaction::Normal) {
       oled.drawBitmap(x - 16, y - 16, frames[int(t * 3) % countFrames], 32, 32,
                       1);
       continue;
@@ -110,8 +110,11 @@ void face(int f, uint32_t now) {
     oled.drawLine(x, y + d, x + 6, y, 1);
   }
 }
+#include "scenes.h"
 void render(uint32_t now) {
   int f = v[10] ? 5 : v[0] ? mood : v[3];
+  shownReaction = Reaction::Normal;
+  shownMood = f;
   int lights = v[38];
   bool heart = lights ? lights == 1 || lights == 3
                       : v[2] && (!v[0] || f != 7 || now % 900 < 600);
@@ -163,6 +166,13 @@ void render(uint32_t now) {
     return;
   }
   int page = v[10] ? 0 : int32_t(notice - now) > 0 ? 7 : v[9];
+  shownReaction = brain.current(!v[10], page == 0 && !v[29], v[33] == 1);
+  if (shownReaction != Reaction::Normal) {
+    visiblePage = 0;
+    drawScene(shownReaction, now);
+    Refresh::present(now);
+    return;
+  }
   visiblePage = page;
   const char* titles[] = {"",        "CLOCK", "MESSAGE", "STATUS",
                           "WEATHER", "FOCUS", "MUSIC",   "ALERT"};
@@ -253,6 +263,12 @@ void render(uint32_t now) {
              mid + 22);
       break;
     case 6: {
+      if (v[33] == 1 && v[5] && w > 64) {
+        for (int i = 0; i < 5; ++i) {
+          int bars = 2 + ((now/130 + i*3) % 9);
+          oled.fillRect(91 + i*3, mid-20-bars, 2, bars, 1);
+        }
+      }
       int left = hasCover && w == 128 ? 35 : 0;
       if (left) oled.drawBitmap(0, mid - 18, cover, 32, 32, 1);
       if (hasCover && w == 64) oled.drawBitmap(16, 0, cover, 32, 32, 1);
