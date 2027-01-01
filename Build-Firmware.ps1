@@ -8,6 +8,23 @@ $secret = Join-Path $src secrets.h
 $private = Join-Path $root owner.p8
 $pub = Join-Path $src ota_key.h
 $board = 'esp32:esp32:esp32c3:CDCOnBoot=cdc,PartitionScheme=min_spiffs'
+# Without the Arduino IDE, use a standalone arduino-cli and its own configuration.
+if (!(Test-Path $Cli)) {
+  if ($PSBoundParameters.ContainsKey('Cli')) {throw "No Arduino CLI at $Cli"}
+  $Cli = (Get-Command arduino-cli -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1).Source
+  if (!$Cli) {throw 'Install Arduino IDE 2 or arduino-cli.'}
+}
+$settings = @()
+if (Test-Path $Config) {$settings = @('--config-file', $Config)}
+elseif ($PSBoundParameters.ContainsKey('Config')) {throw "No Arduino configuration at $Config"}
+# An optional, ignored header selects the hardware. See docs/hardware.
+$hardware = Join-Path $src hardware_local.h
+$hardwareProfile = 'prototype'
+if (Test-Path $hardware) {
+  $choice = [regex]::Match((Get-Content $hardware -Raw), '(?m)^\s*#\s*define\s+BUDDY_PROFILE\s+(\w+)')
+  if ($choice.Success) {$hardwareProfile = $choice.Groups[1].Value}
+}
+Write-Host "Hardware profile: $hardwareProfile"
 New-Item -ItemType Directory -Force $root | Out-Null
 if (!(Test-Path $secret)) { throw 'Prepare the ignored secrets.h first.' }
 $signer = [Security.Cryptography.ECDsa]::Create([Security.Cryptography.ECCurve+NamedCurves]::nistP256)
@@ -30,6 +47,9 @@ try {
     # Compile a fresh staging sketch without Wi-Fi or cloud credentials.
     $sketch = Join-Path $root "ota-src/DeskBuddy"
     New-Item -ItemType Directory -Force $sketch | Out-Null
+    # Drop the last build's hardware choice. The copy below restores a current one.
+    $staged = Join-Path $sketch hardware_local.h
+    if (Test-Path $staged -PathType Leaf) {Remove-Item -LiteralPath $staged}
     foreach ($existing in Get-ChildItem $sketch) {
       if (($existing.Attributes -band [IO.FileAttributes]::ReparsePoint) -or
           $existing.PSIsContainer -or $existing.Extension -notin '.ino','.h' -or
@@ -43,7 +63,7 @@ try {
         Set-Content -Encoding utf8NoBOM (Join-Path $sketch secrets.h)
     $build = Join-Path $root ota-build
   }
-  & $Cli --config-file $Config compile --jobs 6 -b $board --build-path $build $sketch
+  & $Cli @settings compile --jobs 6 -b $board --build-path $build $sketch
   if ($LASTEXITCODE) {throw 'Firmware compilation failed.'}
   if ($Usb) {Write-Host "USB build ready in $build"; return}
   $image = [IO.File]::ReadAllBytes((Join-Path $build DeskBuddy.ino.bin))

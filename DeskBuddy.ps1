@@ -11,7 +11,7 @@ try {
     Start-Sleep -Milliseconds 500
     $data+=$serial.ReadExisting()
     $key=[regex]::Match($data,'(?m)^[a-f0-9]{24}(?=\r?$)').Value
-    $status=[regex]::Match($data,'Desk Buddy oled=\d wifi=1 cloud=\d ble=\d heap=\d+ page=\d ip=([0-9.]+)')
+    $status=[regex]::Match($data,'Desk Buddy oled=\S+ wifi=1 [^\r\n]*?ip=([0-9.]+)')
     if($key -and $status.Success){break}
   }
 } finally { $serial.Close() }
@@ -37,6 +37,12 @@ if($TestDashboard){
   Write-Host "Expression $($settings.face), interval $($settings.seconds) seconds, automatic $($initial[0]), idle $($initial[15])"
   if($settings.percent -ge 0){Write-Host "Gauge $($settings.percent)% at $($settings.millivolts) mV"}
   else{Write-Host 'Battery reading unavailable'}
+  if($settings.api){
+    # Firmware 0.8 and later describes its hardware. Missing parts are not failures.
+    $hardware=Invoke-RestMethod "$base/api/v1/capabilities" -Headers $headers -NoProxy -MaximumRedirection 0 -TimeoutSec 8
+    $parts=$hardware.capabilities
+    Write-Host "Hardware $($hardware.hardware_profile). Display $($parts.display.state), touch $($parts.touch.state), lights $(@($parts.lighting.channels).Count), battery monitor $($parts.battery_monitor.state)"
+  }
   $reply=Invoke-RestMethod "$base/hello" -Method Post -Headers $headers -Body @{name='Windows PC'} -NoProxy -MaximumRedirection 0 -TimeoutSec 8
   if($reply -ne 'OK'){throw 'Dashboard connection notice failed'}
   Write-Host 'Dashboard connection notice accepted'
