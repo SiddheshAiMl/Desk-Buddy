@@ -111,24 +111,39 @@ void face(int f, uint32_t now, int bounce = 0) {
   }
 }
 #include "scenes.h"
+// Also brings back a panel that was missing at boot or stopped answering.
+void probeDisplay(uint32_t now) {
+  Wire.beginTransmission(board.display.address);
+  bool found = Wire.endTransmission() == 0 &&
+               oled.begin(SSD1306_SWITCHCAPVCC, board.display.address, false, false);
+  panelHealth.probed(found, now);
+  screen = panelHealth.ready();
+  Refresh::valid = false;
+  configureScreen();
+}
 void render(uint32_t now) {
   int f = v[10] ? 5 : v[0] ? mood : v[3];
   shownReaction = Reaction::Normal;
   shownMood = f;
-  int lights = v[38];
-  bool heart = lights ? lights == 1 || lights == 3
-                      : v[2] && (!v[0] || f != 7 || now % 900 < 600);
-  bool rgb = lights ? lights == 2 || lights == 3
-                    : v[1] && (!v[0] || f != 1 || now % 1200 < 900);
-  if (heartLit != (!v[10] && heart)) {
-    heartLit = !v[10] && heart;
-    digitalWrite(3, heartLit);
+  bool noticing = int32_t(notice - now) > 0;
+  bool alerting = noticing || (brain.duration && brain.effect >= Reaction::Chat &&
+                               brain.effect <= Reaction::Ping);
+  lights.apply(litMask(board, lightState(),
+                       {v[10] != 0, f, now, v[29] == 1, alerting}));
+  if (!v[39]) return;
+  if (!screen) {
+    // Nothing to draw on. Keep the mood, page and notices moving for the apps.
+    showingBanner(now);
+    picker = -1;  // no choosing from a menu nobody can see
+    privateFrame = false;
+    visiblePage = v[10] ? 0 : noticing ? 7 : v[9];
+    shownReaction = brain.current(!v[10], visiblePage == 0 && !v[29], v[33] == 1);
+    if (shownReaction != Reaction::Normal) {
+      visiblePage = 0;
+      shownMood = sceneFace(shownReaction, (now - brain.start) / 100);
+    }
+    return;
   }
-  if (colourLit != (!v[10] && rgb)) {
-    colourLit = !v[10] && rgb;
-    digitalWrite(6, colourLit);
-  }
-  if (!screen || !v[39]) return;
   oled.clearDisplay();
   oled.setTextWrap(false);
   oled.setTextColor(1);
@@ -143,11 +158,8 @@ void render(uint32_t now) {
     return;
   }
   if (picker >= 0) {
-    const char *items[] = {"Face", "Clock", "Music", "Note", "Status", "Weather",
-                           "Focus", "Alerts", "Sleep", "OLED off",
-                           "Lights on", "Lights off", "Heart LED", "Colour LED"};
-    lineAt(String(picker + 1) + " / 14", mid - 29);
-    lineAt(items[picker], mid - 14, w == 128 ? 2 : 1);
+    lineAt(String(picker + 1) + " / " + pickerCount(board), mid - 29);
+    lineAt(pickerItem(board, picker).label, mid - 14, w == 128 ? 2 : 1);
     lineAt("1x Next", mid + 8);
     lineAt("2x Open", mid + 20);
     Refresh::present(now);
@@ -165,7 +177,7 @@ void render(uint32_t now) {
     Refresh::present(now);
     return;
   }
-  int page = v[10] ? 0 : int32_t(notice - now) > 0 ? 7 : v[9];
+  int page = v[10] ? 0 : noticing ? 7 : v[9];
   shownReaction = brain.current(!v[10], page == 0 && !v[29], v[33] == 1);
   if (shownReaction != Reaction::Normal) {
     visiblePage = 0;
@@ -257,10 +269,13 @@ void render(uint32_t now) {
         if (total)
           oled.fillRect(7, mid + 13, (w - 14) * (total - v[28]) / total, 2, 1);
       }
-      lineAt(v[29] == 2 ? "Tap resume"
-             : v[29]    ? "Tap pause"
-                        : "Tap start",
-             mid + 22);
+      if (hasTouch(board))
+        lineAt(v[29] == 2 ? "Tap resume"
+               : v[29]    ? "Tap pause"
+                          : "Tap start",
+               mid + 22);
+      else
+        lineAt(v[29] == 2 ? "Paused" : v[29] ? "Running" : "Ready", mid + 22);
       break;
     case 6: {
       if (v[33] == 1 && v[5] && w > 64) {

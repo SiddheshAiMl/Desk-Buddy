@@ -1,3 +1,4 @@
+#include "profiles.h"
 #if __has_include("secrets.h")
 #include "secrets.h"
 #else
@@ -7,7 +8,7 @@
 #include <ESPmDNS.h>
 #include <Wire.h>
 #include <Adafruit_SSD1306.h>
-#include <BlynkSimpleEsp32_SSL.h>
+#include "cloud.h"
 #include <NimBLEHIDDevice.h>
 #include <NimBLEDevice.h>
 #include <Preferences.h>

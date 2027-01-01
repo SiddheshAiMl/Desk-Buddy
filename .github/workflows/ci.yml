@@ -1,0 +1,116 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+defaults:
+  run:
+    shell: bash
+
+# No job needs a board, a secret or a signing key.
+jobs:
+  tests:
+    name: Host and dashboard tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: bash scripts/test.sh
+      - name: Parse PowerShell scripts
+        shell: pwsh
+        run: |
+          $failed = $false
+          foreach ($file in git ls-files '*.ps1') {
+            $errors = $null
+            [void][Management.Automation.Language.Parser]::ParseFile((Resolve-Path $file), [ref]$null, [ref]$errors)
+            foreach ($problem in $errors) { Write-Host "${file}: $problem"; $failed = $true }
+          }
+          if ($failed) { exit 1 }
+
+  docs:
+    name: Documentation links
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: node scripts/check-docs.mjs
+
+  secrets:
+    name: Credential scan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      VERSION: 8.30.1
+      SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Scan the full history with gitleaks
+        run: |
+          archive="$RUNNER_TEMP/gitleaks.tar.gz"
+          curl -fsSL --retry 3 -o "$archive" "https://github.com/gitleaks/gitleaks/releases/download/v$VERSION/gitleaks_${VERSION}_linux_x64.tar.gz"
+          echo "$SHA256  $archive" | sha256sum -c
+          tar -xzf "$archive" -C "$RUNNER_TEMP" gitleaks
+          "$RUNNER_TEMP/gitleaks" git --redact --no-banner .
+
+  # One job for all profiles: they share compiled libraries, separate jobs would rebuild them.
+  firmware:
+    name: Firmware profiles
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      VERSION: 1.6.0
+      SHA256: 321ee249f44c78053234fec0f36101092bc6021bf24939e15e0cc2449c5ed250
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install arduino-cli
+        run: |
+          archive="$RUNNER_TEMP/arduino-cli.tar.gz"
+          curl -fsSL --retry 3 -o "$archive" "https://github.com/arduino/arduino-cli/releases/download/v$VERSION/arduino-cli_${VERSION}_Linux_64bit.tar.gz"
+          echo "$SHA256  $archive" | sha256sum -c
+          mkdir -p "$HOME/.local/bin"
+          tar -xzf "$archive" -C "$HOME/.local/bin" arduino-cli
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Restore pinned toolchain
+        id: toolchain
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.arduino15
+            !~/.arduino15/staging
+            ~/Arduino/libraries
+          key: arduino-${{ runner.os }}-${{ hashFiles('scripts/install-deps.sh') }}
+      - name: Install pinned toolchain
+        if: steps.toolchain.outputs.cache-hit != 'true'
+        run: bash scripts/install-deps.sh
+      - name: Build every profile and check size budgets
+        run: |
+          { echo '```'; bash scripts/build-profiles.sh; } | tee -a "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+
+  android:
+    name: Android app
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Signed with a throwaway key made on the runner, so the APK is not published.
+      - name: Build and verify the APK
+        shell: pwsh
+        run: ./companion/build.ps1

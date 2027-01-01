@@ -1,5 +1,7 @@
 # Blynk controls
 
+Blynk is optional. Leave the token empty, or [compile it out](adr/0004-blynk-optional.md).
+
 The web dashboard has two rows. On a phone use the responsive local panel, or recreate these rows in Blynk mobile developer mode using the same virtual pins. Mobile layout has not been applied.
 
 | Row | Switch | Switch | Slider | Slider |

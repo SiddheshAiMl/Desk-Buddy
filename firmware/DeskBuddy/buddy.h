@@ -1,5 +1,9 @@
 #include <math.h>
 #include "personality.h"
+#include "capabilities.h"
+#include "gestures.h"
+#include "lighting.h"
+#include "picker.h"
 #include "reaction_checks.h"
 Personality brain;
 Reaction shownReaction = Reaction::Normal;
@@ -8,9 +12,23 @@ Preferences prefs;
 WebServer web(80);
 Adafruit_SSD1306 oled(128, 64, &Wire, -1);
 NimBLECharacteristic *media;
-bool screen, online, dirty;
+bool screen, online, dirty;  // screen follows panelHealth.ready()
+using Hardware::board;
+Hardware::Health panelHealth;
+Hardware::State gauge = Hardware::State::Disabled;
+struct BoardGpio {
+  // Set the level first so an active-low light doesn't flash at boot.
+  static void output(int pin, bool level) {
+    gpio_set_level(gpio_num_t(pin), level);
+    pinMode(pin, OUTPUT);
+    digitalWrite(pin, level);
+  }
+  static void write(int pin, bool level) { digitalWrite(pin, level); }
+};
+Hardware::LightBank<BoardGpio> lights(board);
+uint8_t lightsExtra;  // saved switches beyond the original heart and colour
 String password, msg[40], cloudToken;
-const char *firmwareVersion = "0.7";
+const char *firmwareVersion = "0.8";
 // 80 MHz keeps the ESP32-C3's Wi-Fi and BLE clock requirements intact.
 // Restore the original speed for TLS setup and flash verification.
 class BurstClock {
@@ -27,7 +45,7 @@ int pageIndex(int id) {
 }
 uint32_t laptopSeen, phoneSeen;
 bool laptopActive, laptopBluetooth;
-bool heartLit, colourLit, privateFrame;
+bool privateFrame;
 int visiblePage;
 int picker = -1;
 uint32_t pickedAt;
@@ -80,15 +98,26 @@ int gaugeRegister(uint8_t reg) {
 void checkBattery(uint32_t now) {
   static uint32_t checked, published;
   static int previous = -1;
+  if (!board.batteryGauge) return;
   if (checked && now - checked < 30000) return;
   checked = now;
   batteryMv = batteryPct = -1;
+  using Hardware::State;
   Wire.beginTransmission(0x36);
-  if (Wire.endTransmission() || (gaugeRegister(8) & 0xfff0) != 0x10) return;
+  if (Wire.endTransmission()) {
+    gauge = State::Unavailable;
+    return;
+  }
+  int version = gaugeRegister(8);
+  gauge = version < 0                   ? State::Faulted
+          : (version & 0xfff0) != 0x10 ? State::Unsupported
+                                       : State::Detected;
+  if (gauge != State::Detected) return;
   int raw = gaugeRegister(2), soc = gaugeRegister(4);
   // MAX17048 VCELL is 78.125 microvolts/LSB. SOC is in 1/256 percent.
   int mv = (raw * 5 + 32) / 64;
   if (mv < 2000 || mv > 4500 || soc < 0 || soc > 110 * 256) return;
+  gauge = State::Available;
   batteryMv = mv;
   batteryPct = min(100, (soc + 128) / 256);
   if (Blynk.connected() &&
@@ -184,6 +213,7 @@ void change(int p, String value) {
     int n = value.toInt();
     v[p] = constrain(n, low, maximum[p]);
   }
+  if (p == 39 && !hasDisplay(board)) v[p] = 1;  // nothing to switch off
   if (p == 4 || p == 6 || p == 7 || p == 39) configureScreen();
   if (p == 0 || p == 15) v[p] = 1;
   if (p == 3) return;  // retired manual control
@@ -259,12 +289,14 @@ void change(int p, String value) {
     dirty = true;
   }
 }
-BLYNK_WRITE_DEFAULT() { change(request.pin, param.asStr()); }
 int syncIndex = 40;
+#if BUDDY_BLYNK
+BLYNK_WRITE_DEFAULT() { change(request.pin, param.asStr()); }
 BLYNK_CONNECTED() {
   syncIndex = 0;
   announce("Cloud", "Blynk");
 }
+#endif
 void sendValue(int p) {
   if (!Blynk.connected()) return;
   if (!maximum[p] || p == 23)
@@ -294,16 +326,44 @@ void local(int p, int n) {
   change(p, String(n));
   if (p < 37 && p != 17 && p != 20) sendValue(p);
 }
+Hardware::LightState lightState() { return {v[38], v[1], v[2], lightsExtra}; }
+void applyLights(const Hardware::LightState &next) {
+  if (next.preset != v[38]) local(38, next.preset);
+  if (next.extra == lightsExtra) return;
+  lightsExtra = next.extra;
+  changed = millis();
+  dirty = true;
+}
+// The code goes to USB on request, or when no OLED can show it.
+void startPairing(bool usb = false) {
+  picker = -1;
+  pairing = String(100000 + esp_random() % 900000);
+  pairStart = millis();
+  tries = 0;
+  v[39] = 1;
+  configureScreen();
+  if (usb || !screen)
+    Serial.printf("Pairing code %s, valid for 60 seconds\n", pairing.c_str());
+}
+void choose(const Hardware::PickerItem &item) {
+  using enum Hardware::Pick;
+  auto now = lightState();
+  switch (item.action) {
+    case Page: local(9, item.value); break;
+    case Sleep: local(10, 1); break;
+    case DisplayOff: local(39, 0); break;
+    case LightsOn: applyLights(withAll(board, now, true)); break;
+    case LightsOff: applyLights(withAll(board, now, false)); break;
+    case Light:
+      applyLights(withLight(board, now, item.value,
+                            !(enabledMask(board, now) >> item.value & 1)));
+  }
+}
 void gesture(int taps, int duration) {
   lastFace = millis();
   brain.attention(lastFace);
   if (taps == 5) {
-    picker = -1;
-    pairing = String(100000 + esp_random() % 900000);
-    pairStart = millis();
-    tries = 0;
-    v[39] = 1;
-    configureScreen();
+    startPairing();
     return;
   }
   if (taps == 6 && !pairing.length() && picker < 0 && v[39] && !v[10])
@@ -323,26 +383,17 @@ void gesture(int taps, int duration) {
   if (picker >= 0) {
     pickedAt = millis();
     if (duration >= 1000) picker = -1;
-      else if (taps == 1) picker = (picker + 1) % 14;
-      else if (taps == 3) picker = (picker + 13) % 14;
+      else if (taps == 1) picker = (picker + 1) % pickerCount(board);
+      else if (taps == 3) picker = (picker + pickerCount(board) - 1) % pickerCount(board);
     else if (taps == 2) {
       int choice = picker;
       picker = -1;
-      if (choice == 8) local(10, 1);
-      else if (choice == 9) local(39, 0);
-        else if (choice == 10) local(38, 3);
-        else if (choice == 11) local(38, 4);
-        else if (choice >= 12) {
-          int preset = v[38];
-          bool a = preset ? preset == 1 || preset == 3 : v[2];
-          bool b = preset ? preset == 2 || preset == 3 : v[1];
-          int bits = (a + 2 * b) ^ (choice == 12 ? 1 : 2);
-          local(38, bits ? bits : 4);
-        } else local(9, pageOrder[choice]);
+      choose(pickerItem(board, choice));
     }
     return;
   }
   if (duration >= 3000) {
+    if (!screen) return;  // no menu without something to show it on
     pickedAt = millis();
     picker = pageIndex(v[9]);
     return;
@@ -373,41 +424,23 @@ void gesture(int taps, int duration) {
 }
 void touch(uint32_t now) {
   if (picker >= 0 && now - pickedAt >= 15000) picker = -1;
-  static bool raw, down;
-  static uint32_t edge, start, end;
-  static int taps;
-  bool sample = digitalRead(7);
-  if (raw != sample) {
-    raw = sample;
-    edge = now;
-  }
-  if (raw != down && now - edge > 30) {
-    down = raw;
-    if (down)
-      start = now;
-    else if (now - start >= 1000) {
-      gesture(0, now - start);
-      taps = 0;
-    } else {
-      end = now;
-      taps++;
-    }
-  }
-  if (!raw && !down && taps && now - end > 330) {
-    gesture(taps, 0);
-    taps = 0;
-  }
+  if (!hasTouch(board)) return;  // never read a pin with nothing attached
+  static TapDecoder decoder;
+  bool pressed = digitalRead(board.touch.pin) == int(board.touch.activeHigh);
+  if (auto g = decoder.update(pressed, now)) gesture(g.taps, g.duration);
 }
 #include "display.h"
 #include "panel.h"
 void setup() {
   setCpuFrequencyMhz(80);
   Serial.begin(115200);
-  pinMode(7, INPUT);
-  pinMode(6, OUTPUT);
-  pinMode(3, OUTPUT);
-  digitalWrite(6, LOW);
-  digitalWrite(3, LOW);
+  if (hasTouch(board))
+    pinMode(board.touch.pin, board.touch.pull == Hardware::Pull::Up     ? INPUT_PULLUP
+                             : board.touch.pull == Hardware::Pull::Down ? INPUT_PULLDOWN
+                                                                        : INPUT);
+  lights.begin();
+  if (board.batteryGauge) gauge = Hardware::State::Unavailable;
+  v[6] = board.display.rotation;
   prefs.begin("deskbuddy");
   brain.birthday = prefs.getInt("birthday", 0);
   hour12 = prefs.getBool("hour12", false);
@@ -431,16 +464,15 @@ void setup() {
     for (int i = 0; i < 40; i++)
       if (persistent(i)) v[i] = saved[i];
   }
+  lightsExtra = prefs.getUChar("lights", 0);
   v[0] = v[15] = 1;
+  if (!hasDisplay(board)) v[39] = 1;
   if (v[9] == 5) v[9] = 0;
   v[16] = v[9] == 6;
   countFrames = prefs.getBytesLength("frames") / 128;
   if (countFrames) prefs.getBytes("frames", frames, sizeof frames);
-  Wire.begin(4, 5);
-  Wire.beginTransmission(0x3c);
-  screen = Wire.endTransmission() == 0 &&
-           oled.begin(SSD1306_SWITCHCAPVCC, 0x3c, false, false);
-  configureScreen();
+  if (usesI2c(board)) Wire.begin(board.i2c.sda, board.i2c.scl);
+  if (hasDisplay(board)) probeDisplay(millis());
   Refresh::revision = esp_random();
   render(0);
   startBLE();
@@ -483,6 +515,7 @@ void loop() {
   if (pairing.length() && now - pairStart >= 60000) pairing = "";
   updatePersonality(now);
   checkBattery(now);
+  if (panelHealth.due(now)) probeDisplay(now);
   if (v[29] == 1 || v[29] == 3) {
     while (now - tick >= 1000 && v[28] > 0) {
       tick += 1000;
@@ -515,6 +548,7 @@ void loop() {
   }
   if (dirty && now - changed > 2000) {
     prefs.putBytes("cfg", v, sizeof v);
+    prefs.putUChar("lights", lightsExtra);
     prefs.putString("message", msg[8]);
     prefs.putString("remind", msg[21]);
     dirty = false;
@@ -535,6 +569,7 @@ void loop() {
     String line = Serial.readStringUntil('\n');
     line.trim();
     if (line == "key") Serial.println(password);
+    if (line == "pair") startPairing(true);
     if (line.startsWith("wifi ")) {
       int sep = line.indexOf('|', 5);
       if (sep > 5) {

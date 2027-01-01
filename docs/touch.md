@@ -1,4 +1,4 @@
-# Desk Buddy touch guide · 0.7
+# Desk Buddy touch guide · 0.8
 
 Use the single touch pad. Leave less than 330 ms between taps. Release after a hold to perform the action. If the display is asleep or off, tap once to wake it first.
 
@@ -24,6 +24,8 @@ Use the single touch pad. Leave less than 330 ms between taps. Release after a h
 | 12 | Lights off | Both lights off |
 | 13 | Heart LED | Toggle just the heart |
 | 14 | Colour LED | Toggle just the colour light |
+
+Rows 11 to 14 are for the prototype. The picker lists the lights in your [profile](hardware/profiles.md) by name, and shows Lights on and Lights off only when there are two or more.
 
 Opening a different page through the picker exits music gestures. Sleep and OLED off preserve the page. Leaving Focus keeps the timer running.
 

@@ -17,7 +17,7 @@ function dashboard() {
   let observer;
   const box = {
     atob, current:'Home', document:{hidden:false}, installing:false, busy:false,
-    mirrorBusy:false, s:[1], info:{mirror:2}, lastPixels:'', version:0,
+    mirrorBusy:false, s:[1], info:{mirror:2}, caps:{display:{state:'available'}}, lastPixels:'', version:0,
     window:{IntersectionObserver:true},
     IntersectionObserver:class { constructor(cb){ observer=cb; } observe(){} },
     $:()=>ui, names:['Calm'], showLights(){}, requests:[],
