@@ -10,6 +10,40 @@ if ($Stop) {
 }
 if ($PSVersionTable.PSEdition -ne 'Desktop') {throw 'Run with powershell.exe (Windows PowerShell 5.1)'}
 Add-Type -AssemblyName System.Runtime.WindowsRuntime
+Add-Type -AssemblyName System.Windows.Forms
+# Windows reports only the last activity timestamp. No input contents are read.
+Add-Type -TypeDefinition @'
+using System;
+using System.Net;
+using System.Runtime.InteropServices;
+// A sleeping or rebooting board should not block the next status or stop check.
+public sealed class DeskClient : WebClient {
+    protected override WebRequest GetWebRequest(Uri address) {
+        HttpWebRequest req = (HttpWebRequest)base.GetWebRequest(address);
+        req.Timeout = req.ReadWriteTimeout = 8000;
+        req.AllowAutoRedirect = false;
+        return req;
+    }
+}
+public static class DeskActivity {
+    [StructLayout(LayoutKind.Sequential)]
+    private struct LastInput { public uint Size, Tick; }
+    [DllImport("user32.dll")]
+    private static extern bool GetLastInputInfo(ref LastInput data);
+    public static bool IsAway() {
+        LastInput data = new LastInput { Size = (uint)Marshal.SizeOf(typeof(LastInput)) };
+        if (!GetLastInputInfo(ref data)) return false;
+        int idle = unchecked(Environment.TickCount - (int)data.Tick);
+        return idle >= 300000;
+    }
+}
+'@
+function Get-DeskFlags {
+  $power = [Windows.Forms.SystemInformation]::PowerStatus
+  $charge = $power.BatteryLifePercent
+  $low = $power.PowerLineStatus -eq 'Offline' -and $charge -ge 0 -and [Math]::Round(100*$charge) -le 20
+  return @{away=[string][int][DeskActivity]::IsAway(); low=[string][int]$low}
+}
 $adapter = [System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object {
   $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and
   $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation' + [char]96 + '1'
@@ -53,9 +87,12 @@ function Get-Track($manager) {
     '33'=$(if($status -eq 'Playing'){'1'}else{'2'}); '34'='Windows';
     '35'=[string][int][Math]::Max(0,$position); '36'=[string][int]$duration}
 }
-$manager = Wait-Operation ($managerType::RequestAsync()) $managerType
+$manager = $null
+try {$manager = Wait-Operation ($managerType::RequestAsync()) $managerType} catch {}
 if ($Check) {
-  $test = Get-Track $manager
+  $test = if ($manager) {Get-Track $manager}
+  $flags = Get-DeskFlags
+  "Desk activity available, away $($flags.away), battery low $($flags.low)"
   "Desk Buddy connected over BLE: $(Test-BuddyLink)"
   "Windows media session with title: $([bool]$test)"
   if ($test) { "Playback state $($test['33']), artist present $([bool]$test['31'])" }
@@ -66,11 +103,11 @@ $key = [regex]::Match($login,'[0-9a-f]{24}').Value
 $address = [regex]::Match($login,'\b(?:192\.168|10\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01]))\.\d{1,3}\.\d{1,3}\b').Value
 if (!$key -or !$address) {throw 'No saved device address or pairing key. See docs/windows.md.'}
 $auth = [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes('buddy:' + $key))
-function Send-WindowsTrack($track) {
+function Send-WindowsUpdate($track) {
   $encoded = foreach($entry in $track.GetEnumerator()) {
     $entry.Key + '=' + [uri]::EscapeDataString([string]$entry.Value)
   }
-  $client = New-Object System.Net.WebClient
+  $client = New-Object DeskClient
   try {
     $client.Proxy = $null
     $client.Headers['Authorization'] = 'Basic ' + $auth
@@ -81,24 +118,40 @@ function Send-WindowsTrack($track) {
     if ($result -ne 'OK') {
       throw 'Update rejected'
     }
-    return 'Current Windows track accepted'
+    if ($track.ContainsKey('30')) {return 'Windows status and track accepted'}
+    return 'Windows status accepted'
   } finally { $client.Dispose() }
 }
 $mutex = New-Object Threading.Mutex($false,'Local\DeskBuddyWindowsMedia')
 if (!$Once -and !$mutex.WaitOne(0)) {return}
 try {
   if (!$Once) {Set-Content -LiteralPath $flag -Value 'Running'}
+  $lastFlags = ''
+  $lastSent = [DateTime]::MinValue
   do {
     $delay = 6
     try {
-      $bluetooth = Test-BuddyLink
+      $bluetooth = $false
+      try {$bluetooth = Test-BuddyLink} catch {if (!$Wifi) {throw}}
       if ($bluetooth -or $Wifi) {
-        $track = Get-Track $manager
-        if ($track) {
+        $flags = Get-DeskFlags
+        $state = $flags.away + $flags.low
+        $track = $null
+        try {
+          if (!$manager) {$manager = Wait-Operation ($managerType::RequestAsync()) $managerType}
+          $track = Get-Track $manager
+        } catch {$manager = $null}
+        if ($track -or $Once -or $lastFlags -ne $state -or
+            ([DateTime]::UtcNow - $lastSent).TotalSeconds -ge 30) {
+          if (!$track) {$track = @{}}
+          $track.away=$flags.away
+          $track.low=$flags.low
           if (!$bluetooth) {$track['wifi']='1'}
-          $message = Send-WindowsTrack $track
+          $message = Send-WindowsUpdate $track
+          $lastSent = [DateTime]::UtcNow
+          $lastFlags = $state
           if ($Once) {Write-Output $message}
-        } elseif ($Once) {Write-Output 'No active Windows track'}
+        }
         $delay = 3
       } elseif ($Once) {Write-Output 'Desk Buddy is not connected to Windows Bluetooth'}
     } catch {
