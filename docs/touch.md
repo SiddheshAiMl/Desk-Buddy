@@ -1,4 +1,4 @@
-# Desk Buddy touch guide · 0.4
+# Desk Buddy touch guide · 0.5
 
 Use the single touch pad. Leave less than 330 ms between taps. Release after a hold to perform the action. If the display is asleep or off, tap once to wake it first.
 
@@ -12,14 +12,18 @@ Use the single touch pad. Leave less than 330 ms between taps. Release after a h
 |---|---|---|
 | 1 | Face | Animated expressions with automatic idle changes |
 | 2 | Clock | Local time and date |
-| 3 | Note | Last saved note or pixel emoji |
-| 4 | Status | IP, Blynk and battery or phone status |
-| 5 | Weather | Most recent conditions sent by the phone or browser |
-| 6 | Focus | Focus or break countdown |
-| 7 | Music | Track screen with music gestures enabled |
+| 3 | Music | Track screen with music gestures enabled |
+| 4 | Note | Last saved note or pixel emoji |
+| 5 | Status | IP, Blynk and battery or phone status |
+| 6 | Weather | Most recent conditions sent by the phone or browser |
+| 7 | Focus | Focus or break countdown |
 | 8 | Alerts | Most recent reminder or forwarded alert |
 | 9 | Sleep | Sleepy face with lights off |
 | 10 | OLED off | Display powered down |
+| 11 | Lights on | Both lights on |
+| 12 | Lights off | Both lights off |
+| 13 | Heart LED | Toggle just the heart |
+| 14 | Colour LED | Toggle just the colour light |
 
 Opening a different page through the picker exits music gestures. Sleep and OLED off preserve the page. Leaving Focus keeps the timer running.
 
@@ -40,7 +44,7 @@ Opening a different page through the picker exits music gestures. Sleep and OLED
 
 **Pairing** works with five rapid taps, even from sleep or the picker. Enter the six digits in the app or browser within 60 seconds. A tap dismisses the code. Five more taps replace it. Six or more taps in one burst are ignored.
 
-**Music screen vs. media controls** · Cycling to Music or selecting it on the app's Home tab shows track information. Four taps or the Music tab switch turn on media gestures. Selecting Music in the touch picker does both. Your phone must be connected by Bluetooth for media keys.
+**Music** · All routes to the Music page enable gestures, including the app's Music tab. Use four taps to return to Face or hold for three seconds to select another page. Triple tap on Music sends Previous instead of cycling pages. Connect the phone or laptop over Bluetooth for media keys. See [Windows track display](windows.md) for laptop metadata.
 
 **Emoji** · In Home → OLED notes, clear the text, choose an icon and press Show on OLED. One emoji fills the note area. Mix them with ASCII text for smaller inline icons. The same glyphs work in reminders and alerts. Supported icons are 😎 😄 🤖 🔥 ⚡ 🎯 ❤️ ⭐ 🎵 ☕ 🌙 🚀. Other non-ASCII characters show as a question mark. Notes and reminders have a 96-byte limit.
 

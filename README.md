@@ -1,14 +1,22 @@
-# Desk Buddy · 0.4
+# Desk Buddy · 0.5
 
 A touch-controlled ESP32-C3 companion with 24 automatic expressions, a monochrome OLED, focus sessions, music gestures and a shared Android and browser dashboard.
 
-[Android APK](downloads/DeskBuddy-0.4.apk) · [Blynk pins](docs/blynk.md) · [Battery monitor](docs/battery.md) · [Test notes](docs/roadmap.md)
+[Android APK](downloads/DeskBuddy-0.5.apk) · [Blynk pins](docs/blynk.md) · [Battery monitor](docs/battery.md) · [Test notes](docs/roadmap.md)
 
-<img src="docs/android.png" width="265" alt="Desk Buddy home with the animated robot, weather and a running focus session"> <img src="docs/widgets.png" width="265" alt="Android home screen with the focus timer and shortcuts widgets">
+<img src="docs/afternoon.png" width="265" alt="Desk Buddy home with the live OLED robot, weather and focus timer"> <img src="docs/widgets.png" width="265" alt="Android home screen with the focus timer and shortcuts widgets">
 
-Android emulator previews with sample data. The [0.4 APK](downloads/DeskBuddy-0.4.apk) is a debug-signed test build.
+Dashboard previews use a real OLED face with sample readings. Widget preview from the Android emulator. The [0.5 APK](downloads/DeskBuddy-0.5.apk) is a debug-signed test build.
 
 [Touch controls](docs/touch.md) · [Signed Wi-Fi updates](docs/ota.md)
+
+## Live dashboard
+
+Tap the robot to enlarge the OLED feed. The visor shows the actual board pixels, including expressions, notes, alerts and the Music page. Pairing digits stay on the device. Home requests a frame every 220 ms while visible, skipping overlapping requests. Wi-Fi delays can hide short blinks. The scene uses India time, with morning from 05:00, afternoon from 12:00, evening from 17:00 and night from 20:00.
+
+<img src="docs/morning.png" width="195" alt="Sunrise"> <img src="docs/afternoon.png" width="195" alt="Afternoon"> <img src="docs/evening.png" width="195" alt="Sunset"> <img src="docs/night.png" width="195" alt="Crescent moon">
+
+Home has independent Heart and Colour switches and a combined power button. The robot's chest and antenna show the actual light output commands. A two-wire colour LED controls its own colours.
 
 ## Connect
 
@@ -25,7 +33,7 @@ The local protocol uses unencrypted HTTP. Pair on a private network and keep the
 
 **Focus** starts a 5–120 minute work session and opens the timer screen automatically. The next phase is a five-minute break. On the timer screen, tap once to start, pause or resume and twice to reset. Timer sessions run on the board and stop on reboot. Change duration before a session. Set a reminder message and interval here as well. Clear the message to disable reminders.
 
-**Music** controls the paired phone over Bluetooth. Pair with Desk Buddy for media keys. For track and artwork display, grant notification access only if you trust the companion with notification and active session data. Optional alerts forward titles for one specified package. Leaving the field empty disables alert forwarding. Track metadata and weather are sent to the linked Blynk account, artwork stays on the LAN. Notification access is independent of weather.
+**Music** is third in the picker and Home grid. Opening it enables gestures automatically, including from the Music tab. Leaving the OLED Music page disables them. Media keys control the connected Bluetooth host. See [Windows media relay](docs/windows.md) for laptop track details. Pair with Desk Buddy for media keys. For track and artwork display, grant notification access only if you trust the companion with notification and active session data. Optional alerts forward titles for one specified package. Leaving the field empty disables alert forwarding. Android track metadata and weather are sent to the linked Blynk account, artwork stays on the LAN. Notification access is independent of weather.
 
 **Touch picker** · Hold for three seconds and release. Tap once for next, twice to open, three times for previous. Hold for one second to cancel. All eight pages, Sleep and OLED off work from the sensor. [Complete touch guide](docs/touch.md)
 

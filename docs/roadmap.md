@@ -30,6 +30,13 @@
 - Verified round-trip storage of all 12 emoji through the board API and restored the prior note and page. The actual glyphs and touch picker still need a visual and hands-on check.
 - Upgraded the test emulator, matched the installed APK checksum and checked the robot dashboard, 12-hour clock and both widgets with simulated readings. The Android and browser file pickers have not been tested end to end with a real update.
 
+## Firmware 0.5.1 and Android 0.5
+
+- Installed both 0.5 and its Wi-Fi metadata fallback update over the signed LAN endpoint. Confirmed Blynk, BLE, the saved session and firmware version after reboot.
+- Checked 12 consecutive 1,024-byte screen frames, Music mode on entry and exit, and all four lighting presets. Restored the prior page and light settings. The LED checks read firmware output commands.
+- Verified a paused Windows session with a title, artist and duration on the board. Confirmed the Music screen reported media gestures enabled and displayed nonempty track rows while the Windows helper ran.
+- Checked the four time-of-day layouts in headless Chrome using a captured OLED face and simulated clock and weather. The signed APK contains the same dashboard HTML. Test live Android performance, physical touch gestures, light output and actual playback on the target devices.
+
 ## Still to validate
 
 - Inspect physical OLED output in four orientations, touch timing, driver ratings and actual light output. No camera or physical touch feedback was available.

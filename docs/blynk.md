@@ -20,7 +20,7 @@ For the [native mobile editor](https://docs.blynk.io/en/blynk.apps/constructor),
 | V6 | Integer 0–3 for 0°, 90°, 180°, 270° |
 | V7 | Inversion switch |
 | V8 | Message string |
-| V9 | Integer 0–7 for face, clock, message, status, weather, timer, music, alert |
+| V9 | Integer 0–7 for face, clock, message, status, weather, timer, music, alert. Music is third in the picker and Home grid. Its existing wire value stays 6. |
 | V10 | Sleep switch |
 | V11 | Integer 0–4 for rounded, circle, square, narrow, uploaded |
 | V12 | Integer 0–9 for face decoration |
