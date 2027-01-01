@@ -12,12 +12,12 @@ bool valid;
 bool sendSpan(uint8_t page, uint8_t first, uint8_t last, const uint8_t *src) {
   const uint8_t commands[] = {0, SSD1306_COLUMNADDR, first, last,
                               SSD1306_PAGEADDR, page, page};
-  Wire.beginTransmission(0x3c);
+  Wire.beginTransmission(board.display.address);
   Wire.write(commands, sizeof commands);
   if (Wire.endTransmission()) return false;
   for (int col = first; col <= last;) {
     int n = min(31, last - col + 1);
-    Wire.beginTransmission(0x3c);
+    Wire.beginTransmission(board.display.address);
     Wire.write(uint8_t(0x40));
     size_t count = Wire.write(src + col, n);
     if (Wire.endTransmission() || count != size_t(n)) return false;
@@ -61,6 +61,7 @@ void present(uint32_t now) {
   }
   Wire.setClock(speed);
   valid = ok;
+  screen = panelHealth.transferred(ok, now);
   if (ok) {
     memcpy(previous, pixels, sizeof previous);
     if (full) lastFull = now;

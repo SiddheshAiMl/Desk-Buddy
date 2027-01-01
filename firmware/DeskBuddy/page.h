@@ -36,7 +36,7 @@ section h2{margin-bottom:9px}.primary{background:var(--mint);color:#072022}.full
 #sky:before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse at left top,#06182f77,transparent 52%);pointer-events:none}
 #visor,#mirror{image-rendering:pixelated}
 #mirror{width:100%;max-height:300px;object-fit:contain;background:#0b2136;border-radius:14px;margin:0 auto 12px}
-#bulbs{display:grid;grid-template-columns:1fr 1fr 1fr;gap:7px;margin-bottom:12px}
+#bulbs{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:7px;margin-bottom:12px}
 #bulbs button{padding:8px 3px;font-size:14px}
 #bulbs button[aria-pressed=true]{background:#305448;color:#a0ffda;box-shadow:inset 0 0 0 1px #55cba0}
 #heartLed.lit{fill:#ff657c}#colourLed.lit{fill:#72ffdc}
@@ -52,7 +52,7 @@ nav button.on{background:#1a3d45;color:#69f0c7}button.on{background:var(--mint);
 #preview{width:100px;image-rendering:pixelated;background:#000;border-radius:12px}
 #pages button{font-size:14px}#pages{grid-template-columns:repeat(2,1fr)}
 @media(min-width:530px){#pages{grid-template-columns:repeat(4,1fr)}body{padding:28px 25px 130px}#sky svg{height:300px}}
-[hidden]{display:none!important}.wide{width:100%;max-width:none}.sub{font-size:13px}.clip{overflow-wrap:anywhere}
+[hidden],.no-oled .oled,.no-touch .touch{display:none!important}#looks label,#oledControls label{border-top:1px solid var(--line)}.wide{width:100%;max-width:none}.sub{font-size:13px}.clip{overflow-wrap:anywhere}
 #emoji{display:grid;grid-template-columns:repeat(6,1fr);gap:5px;margin:12px 0}#emoji button{font-size:22px;padding:2px}
 #pages button{display:flex;align-items:center;gap:9px;text-align:left}
 #pages button span{font-size:19px}
@@ -102,39 +102,40 @@ summary{font-weight:700;cursor:pointer;padding:9px 0}
  <rect x="133" y="83" width="134" height="73" rx="31" fill="#0b2136" stroke="#567693" stroke-width="3"/>
  <image id="visor" x="144" y="91" width="112" height="56"/>
 </g></svg></div>
-<canvas id="mirror" width="128" height="64" hidden></canvas>
-<div id="bulbs"><button id="heartBtn">♥ Heart</button><button id="colourBtn">✦ Colour</button><button id="bothBtn">All on</button></div>
+<canvas id="mirror" class="oled" width="128" height="64" hidden></canvas>
+<p id="hwNote" role="status" hidden></p>
+<div id="bulbs"></div>
 <div class="pair"><article style="background:#153449"><h3>Weather</h3><strong id="temp">—</strong><small id="conditions">Waiting for sync</small><button class="full" onclick="go('More')">Details</button></article>
 <article style="background:#1d2d4d"><h3 id="phase">Focus</h3><strong id="miniTime">25:00</strong><small id="timerStatus">Ready</small><button class="full" onclick="go('Focus')">Timer</button></article></div>
-<section><h2>On your desk</h2><div class="grid" id="pages"></div><div id="homeControls"></div>
-<details><summary>Touch guide</summary>
+<section><h2>On your desk</h2><div class="grid oled" id="pages"></div><div id="homeControls"></div><div id="oledControls" class="oled"></div>
+<details id="touchGuide" class="touch"><summary>Touch guide</summary>
 <p>Hold for 3 seconds and release to choose a screen. Tap once for next, twice to open or three times for previous. Hold for 1 second to cancel. The menu closes after 15 seconds.</p>
 <p>Normal · Tap for a smile, twice for heart eyes, three times for the next screen. Hold 1–2 seconds for sleep or 2–3 seconds for Face. Tap to wake.</p>
 <p>Focus · Tap to start, pause or resume. Tap twice to reset. These two gestures take priority on the timer page.</p>
 <p>Music · Four taps toggle music gestures. Tap to play or pause, twice for next, three times for previous. Hold 1–2 seconds for volume up or 2–3 for down.</p>
 <p>Pairing · Five quick taps show a one-minute code. Tap to dismiss. Keep gaps between taps under 330 ms.</p></details></section>
-<section><h2>OLED notes</h2><input class="wide" id="note" maxlength="96" placeholder="You’ve got this!"><div id="emoji"></div><small>Send a single emoji for a large pixel icon.</small><button class="primary full" onclick="send({8:$('note').value,10:0,39:1})">Show on OLED</button></section>
+<section id="noteSection" class="oled"><h2>OLED notes</h2><input class="wide" id="note" maxlength="96" placeholder="You’ve got this!"><div id="emoji"></div><small>Send a single emoji for a large pixel icon.</small><button class="primary full" onclick="send({8:$('note').value,10:0,39:1})">Show on OLED</button></section>
 </main>
 <main id="Focus" hidden>
 <section id="focusHero"><h2 id="timerTitle">Focus time</h2><div id="time">25:00</div><progress id="progress" value="0" max="1"></progress><p id="timerNote"></p>
 <div class="pair"><button id="run" class="primary" onclick="timerAction()">Start</button><button onclick="send({20:3})">Reset</button></div></section>
-<section><h2>Session length</h2><div class="pair" id="presets"></div><div id="minutes"></div><p>A five-minute break follows each session. Tap the sensor on the timer page to pause or resume.</p></section>
+<section><h2>Session length</h2><div class="pair" id="presets"></div><div id="minutes"></div><p>A five-minute break follows each session. <span class="touch">Tap the sensor on the timer page to pause or resume.</span></p></section>
 <section><h2>Reminders</h2><input id="reminder" class="wide" maxlength="96" placeholder="Time for a stretch"><div id="interval"></div><div class="pair"><button class="primary" onclick="send({21:$('reminder').value})">Save</button><button onclick="$('reminder').value='';send({21:''})">Clear</button></div></section></main>
 <main id="Style" hidden>
-<section><h2>Personality</h2><p>Faces change on their own. Tap once for a smile or twice for heart eyes.</p><div id="personality"></div></section>
+<section><h2>Personality</h2><p>Faces change on their own. <span class="touch">Tap once for a smile or twice for heart eyes.</span></p><div id="personality"></div><div id="looks" class="oled"></div></section>
 <section id="routines" hidden><h2>Daily rituals</h2>
-<p>After five minutes of laptop inactivity, Buddy looks around and naps on Face. Use the laptop again or tap Buddy to say hello. After two hours away, you get an extra welcome.</p>
-<p>Try three separate single taps in six seconds for a grumpy face. Six rapid taps make Buddy dizzy. With the Android dashboard open, you can also shake your phone.</p>
+<p>After five minutes of laptop inactivity, Buddy looks around and naps on Face. Use the laptop again<span class="touch"> or tap Buddy</span> to say hello. After two hours away, you get an extra welcome.</p>
+<p><span class="touch">Try three separate single taps in six seconds for a grumpy face. Six rapid taps make Buddy dizzy.</span> With the Android dashboard open, shake your phone to make Buddy dizzy.</p>
 <h3>Birthday</h3><p>Buddy remembers the day and month on this device and celebrates with a cake.</p>
 <label>Month<select id="birthMonth"></select></label>
 <label>Day<input type="number" inputmode="numeric" min="1" max="31" id="birthDay" placeholder="Day"></label>
 <button id="saveBirth" class="primary full">Save birthday</button></section>
-<section><h2>Display</h2><div id="screen"></div></section>
-<section><h2>Desk lights</h2><div id="lights"></div></section>
-<section><h2>Custom eyes</h2><p>Pick up to eight pictures or a saved .hex pack. Light pixels glow. Saving replaces the previous pack.</p><input class="wide" type="file" accept="image/*,.hex,text/plain" multiple id="files"><div class="pair"><canvas width="32" height="32" id="preview"></canvas><button id="upload" disabled>Use eyes</button><button disabled id="exportPack">Export</button></div></section>
+<section id="displaySection" class="oled"><h2>Display</h2><div id="screen"></div></section>
+<section id="lightSection" hidden><h2>Desk lights</h2><div id="lightList"></div><div id="preset"></div></section>
+<section id="eyesSection" class="oled"><h2>Custom eyes</h2><p>Pick up to eight pictures or a saved .hex pack. Light pixels glow. Saving replaces the previous pack.</p><input class="wide" type="file" accept="image/*,.hex,text/plain" multiple id="files"><div class="pair"><canvas width="32" height="32" id="preview"></canvas><button id="upload" disabled>Use eyes</button><button disabled id="exportPack">Export</button></div></section>
 </main>
 <main id="Music" hidden><section style="background:#17304a"><h2 class="clip" id="track">No track</h2><p class="clip" id="artist"></p><progress id="trackProgress"></progress><div class="pair"><button onclick="send({17:3})">Back</button><button class="primary" onclick="send({17:1})">Play / pause</button><button onclick="send({17:2})">Next</button></div><button class="full" onclick="send({17:4})">Volume +</button></section>
-<section><h2>Touch controls</h2><div id="musicMode"></div><p>Tap once to play or pause, twice to skip and three times to go back. Hold for one second to turn up or two to turn down. Four taps toggle music mode.</p><small id="ble"></small></section></main>
+<section><h2 class="touch">Touch controls</h2><div id="musicMode" class="oled"></div><p class="touch">Tap once to play or pause, twice to skip and three times to go back. Hold for one second to turn up or two to turn down. Four taps toggle music mode.</p><small id="ble"></small></section></main>
 <main id="More" hidden>
 <section><h2>Weather</h2><p id="weatherStatus"></p><input id="city" class="wide" placeholder="City or suburb"><button class="primary full" onclick="findCity()">Find city</button><div id="cities"></div><button class="full" onclick="weather()">Refresh now</button><p class="sub">Open-Meteo receives your city search and city coordinates. Android checks every 30 minutes when connected.</p></section>
 <section><h2>Connections</h2><p id="links"></p>
@@ -192,11 +193,11 @@ pageOrder.forEach(i=>{
 for(let icon of ['😎','😄','🤖','🔥','⚡','🎯','❤️','⭐','🎵','☕','🌙','🚀']){
  button('emoji',icon,()=>{let el=$('note');if(new TextEncoder().encode(el.value+icon).length<=96)el.value+=icon;else toast('Note is full')})
 }
-control('homeControls',10,'Sleep',1);control('homeControls',39,'OLED power',1);
+control('homeControls',10,'Sleep',1);control('oledControls',39,'OLED power',1);
 control('personality','idle','Idle seconds',900,15,'number');
-control('personality',5,'Animate',1);control('personality',13,'Motion speed',10,1);
-control('personality',11,'Eye style',['Soft','Round','Square','Narrow','Custom']);
-control('personality',14,'Motion pack',20);
+control('looks',5,'Animate',1);control('looks',13,'Motion speed',10,1);
+control('looks',11,'Eye style',['Soft','Round','Square','Narrow','Custom']);
+control('looks',14,'Motion pack',20);
 ['Disabled','January','February','March','April','May','June','July','August','September','October','November','December'].forEach((m,i)=>$('birthMonth').add(new Option(m,i)));
 $('saveBirth').onclick=async()=>{
  const m=Number($('birthMonth').value),d=Number($('birthDay').value);
@@ -206,7 +207,7 @@ $('saveBirth').onclick=async()=>{
 control('screen','hour12','Clock format',['24 hour','12 hour']);
 control('screen',4,'Brightness',255,1);control('screen',12,'Theme',['Classic','Frame','Dots','Underline','Bubbles','Stars','Plus','Bot','Brackets','Waves']);
 control('screen',6,'Rotation',['0°','90°','180°','270°']);control('screen',7,'Invert',1);
-control('lights',38,'Preset',['Individual','Heart','Colour','Both','Off']);
+control('preset',38,'Preset',['Individual','Heart','Colour','Both','Off']);
 control('minutes',19,'Minutes',120,5,'number');control('interval',22,'Interval (min)',1440,1,'number');
 control('musicMode',16,'Show Music on OLED',1);
 [15,25,45].forEach(n=>button('presets',n+' min',()=>send({19:n})));
@@ -223,17 +224,58 @@ function displayTime(){
 setInterval(displayTime,500);
 const names='Calm Happy Sad Wink Angry Sleepy Dizzy Love Curious Serious Tired Surprised Tiny Puzzled Rings Plus Left Right Up Down Worried Glasses Tears Robot'.split(' ');
 let initial=true,lightBits=0,lastPixels='',mirrorBusy=false;
-function showLights(preset,colour,heart){
- lightBits=preset?(preset&3):(+heart+2*colour);
- $('heartBtn').setAttribute('aria-pressed',!!(lightBits&1));
- $('colourBtn').setAttribute('aria-pressed',!!(lightBits&2));
- $('bothBtn').textContent=lightBits?'All off':'All on'
+// Firmware up to 0.7 cannot describe itself. Its hardware was fixed.
+const legacyCaps={display:{state:'available'},touch:{configured:true},lighting:{channels:[
+ {id:'heart',name:'Heart',role:'heart'},{id:'colour',name:'Colour',role:'ambient'}]}};
+let caps=null,capsKey=null,channels=[],lightKey='',allLights=null;
+// Bit n is channel n. Firmware up to 0.7 reports its two lights separately.
+function showLights(preset,colour,heart,mask){
+ lightBits=mask??(preset?(preset&3):(+heart+2*colour));
+ channels.forEach((c,i)=>{let on=!!(lightBits>>i&1);c.button.setAttribute('aria-pressed',on);controls['light.'+c.id]?.(on)});
+ if(allLights)allLights.textContent=lightBits?'All off':'All on'
 }
-function setLights(bits){send({38:bits||4,10:0})}
-$('heartBtn').onclick=()=>setLights(lightBits^1);
-$('colourBtn').onclick=()=>setLights(lightBits^2);
-$('bothBtn').onclick=()=>setLights(lightBits?0:3);
-$('sky').onclick=()=>{let m=$('mirror');m.hidden=!m.hidden;$('sky').setAttribute('aria-expanded',!m.hidden)};
+function setLights(on){send(info.api?{lights:on?1:0,10:0}:{38:on?3:4,10:0})}
+function flipLight(i){
+ let bits=lightBits^1<<i;
+ send(info.api?{['light.'+channels[i].id]:bits>>i&1,10:0}:{38:bits||4,10:0})
+}
+function buildLights(list){
+ let key=JSON.stringify([!!info.api,list.map(c=>[c.id,c.name,c.role])]);if(key===lightKey)return;lightKey=key;
+ for(let c of channels)delete controls['light.'+c.id];
+ $('bulbs').textContent=$('lightList').textContent='';allLights=null;
+ channels=list.map((c,i)=>{
+  let icon={heart:'♥',ambient:'✦'}[c.role]||'●';
+  if(info.api)control('lightList','light.'+c.id,c.name,1);
+  return {id:c.id,role:c.role,button:button('bulbs',icon+' '+c.name.replace(/ LED$/,''),()=>flipLight(i))}
+ });
+ if(list.length>1)allLights=button('bulbs','All on',()=>setLights(!lightBits));
+ let has=role=>list.some(c=>c.role===role);
+ $('bulbs').hidden=$('lightSection').hidden=!list.length;
+ $('preset').hidden=!(has('heart')&&has('ambient'));
+ $('heartLed').toggleAttribute('hidden',!has('heart'));$('colourLed').toggleAttribute('hidden',!has('ambient'))
+}
+function adapt(){
+ let oled=caps?caps.display.state:'disabled',there=oled!=='disabled';
+ document.body.classList.toggle('no-oled',!there);
+ document.body.classList.toggle('no-touch',!caps||!caps.touch.configured);
+ $('sky').tabIndex=there?0:-1;$('sky').setAttribute('role',there?'button':'group');
+ let note=!caps?'Buddy didn’t report its hardware. Retrying…':!there?'This Buddy has no display.':oled!=='available'?'The OLED isn’t responding. Everything else keeps working.':'';
+ $('hwNote').hidden=!note;if($('hwNote').textContent!==note)$('hwNote').textContent=note;
+ buildLights(caps?caps.lighting.channels:[])
+}
+async function loadCaps(){
+ let key=info.api?info.api+':'+info.hw:'legacy';
+ // Style has no live feed, so read the switch positions with every refresh.
+ if(key===capsKey&&!(info.api&&current==='Style'))return;
+ try{
+  let next=info.api?JSON.parse(await api('/api/v1/capabilities')).capabilities:legacyCaps;
+  if(!next.display||!next.touch||!next.lighting.channels)throw Error();
+  caps=next;capsKey=key
+ }catch{if(key!==capsKey)caps=capsKey=null}
+ adapt();
+ if(caps&&info.api)showLights(0,0,0,caps.lighting.channels.reduce((m,c,i)=>m|!!c.enabled<<i,0))
+}
+$('sky').onclick=()=>{if($('sky').tabIndex<0)return;let m=$('mirror');m.hidden=!m.hidden;$('sky').setAttribute('aria-expanded',!m.hidden)};
 $('sky').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('sky').click()}};
 function paint(raw,rot,invert){
  let key=rot+':'+invert+':'+raw;if(lastPixels===key)return;
@@ -264,22 +306,24 @@ async function stream(){
  mirrorBusy=true;let rev=version;
  try{
   let url=info.mirror>=2&&frameId!=null?'/live?since='+frameId:'/live';
-  let [shown,rot,invert,heart,colour,locked,page,face,preset,c,h,raw,id,reaction]=JSON.parse(await api(url));
+  let [shown,rot,invert,heart,colour,locked,page,face,preset,c,h,raw,id,reaction,lit,on]=JSON.parse(await api(url));
   if(rev!==version||installing)return;
   if(raw===null)raw=mirrorPixels;
   else mirrorPixels=raw;
   frameId=raw?id:null;
-  paint(raw,rot,invert);highlight(page);showLights(preset,c,h);
-  $('heartLed').classList.toggle('lit',!!heart);$('colourLed').classList.toggle('lit',!!colour);
-  $('mood').textContent=locked?'Pair on the OLED':!raw?'OLED off':shown<0?'Device notice':reaction||(shown===0?names[face]+' · Face':pages[shown]+' · Live');
+  paint(raw,rot,invert);highlight(page);showLights(preset,c,h,on);
+  let glow=(role,old)=>lit==null?!!old:channels.some((x,i)=>x.role===role&&lit>>i&1);
+  $('heartLed').classList.toggle('lit',glow('heart',heart));$('colourLed').classList.toggle('lit',glow('ambient',colour));
+  let oled=caps?.display.state;
+  $('mood').textContent=locked?(oled==='available'?'Pair on the OLED':'Pairing code is on USB'):!raw&&oled==='available'?'OLED off':shown<0?'Device notice':reaction||(shown===0?names[face]+' · Face':pages[shown]+' · Live');
  }catch{frameId=null;mirrorPixels='';paint('',0,0);$('mood').textContent='Display reconnecting…'}finally{mirrorBusy=false}
 }
 setInterval(stream,220);
 function draw(){
- for(let [p,fn] of Object.entries(controls))fn(p==='idle'?info.seconds:p==='hour12'?info.hour12||0:s[p]);
+ for(let [p,fn] of Object.entries(controls))if(!p.startsWith('light.'))fn(p==='idle'?info.seconds:p==='hour12'?info.hour12||0:s[p]);
  $('version').textContent='FW '+(info.firmware||'—');
  updateClock();
- highlight(s[9]);showLights(s[38],s[1],s[2]);
+ highlight(s[9]);if(!info.api)showLights(s[38],s[1],s[2]);
  $('greet').textContent=s[10]?'Sleep mode':s[29]===1?'Let’s focus':s[33]===1?'Now playing':'Hey, buddy';
  if(!info.mirror)$('mood').textContent='Update firmware to mirror';
  $('temp').textContent=info.temp?info.temp+'°C':'—';
@@ -288,7 +332,7 @@ function draw(){
  $('track').textContent=info.song||'No track';$('artist').textContent=info.artist||'Start Windows Media or allow Android notification access';
  $('trackProgress').value=s[36]?s[35]/s[36]:0;
  $('ble').textContent=s[18]?'Bluetooth connected':'Pair with Desk Buddy in Bluetooth settings';
- $('links').textContent=(info.cloud?'Blynk online':'Blynk offline')+' · '+$('ble').textContent;
+ $('links').textContent=(caps?.cloud?.compiled===false?'':info.cloud?'Blynk online · ':'Blynk offline · ')+$('ble').textContent+(info.percent>=0?' · Battery '+info.percent+'% ('+(info.millivolts/1000).toFixed(2)+' V)':'');
  $('fw').textContent='Desk Buddy '+(info.firmware||'')+(info.ota?' · Signed Wi-Fi updates':' · USB setup required');
  $('ota').hidden=!info.ota;
  if($('routines').hidden&&info.birthday!=null){
@@ -301,7 +345,7 @@ function draw(){
 async function refresh(){
  if(busy||installing||document.hidden)return;busy=true;let id=version;
  try{let state=JSON.parse(await api('/state')), details=JSON.parse(await api('/personality'));
- if(id!==version)return;s=state;info=details;lastSync=Date.now();left=s[28];draw();
+ if(id!==version)return;s=state;info=details;lastSync=Date.now();left=s[28];await loadCaps();draw();
  $('dot').className='ok';$('dot').textContent='Connected'
  }catch(e){$('dot').className='';$('dot').textContent='Reconnecting…'}finally{busy=false}
 }
@@ -375,7 +419,7 @@ $('install').onclick=async()=>{
      if(!response.ok)throw Error()
    }
    msg.textContent='Verified. Restarting Desk Buddy…';
-   setTimeout(()=>{if(!native)location.reload();else{installing=false;refresh();msg.textContent='Check the firmware version above.';$('install').disabled=false}},15000)
+   setTimeout(()=>{if(!native)location.reload();else{installing=false;capsKey=null;refresh();msg.textContent='Check the firmware version above.';$('install').disabled=false}},15000)
  }catch{
    msg.textContent='Update unconfirmed. Check firmware version, Wi-Fi, signature and timer before retrying.';
    installing=false;$('install').disabled=false

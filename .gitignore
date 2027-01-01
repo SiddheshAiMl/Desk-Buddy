@@ -12,6 +12,8 @@ Device-login.txt
 ota_key.h
 *.dbota
 *.p8
+# Your own hardware configuration
+hardware_local.h
 # Build outputs
 .pio/
 build/

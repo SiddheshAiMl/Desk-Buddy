@@ -1,5 +1,6 @@
 #include "page.h"
 #include <base64.h>
+#include <esp_mac.h>
 String quoted(String value) {
   value.replace("\\", "\\\\");
   value.replace("\"", "\\\"");
@@ -24,6 +25,35 @@ bool authorized() {
   return true;
 }
 #include "ota.h"
+Hardware::DeviceStatus deviceStatus() {
+  static char id[16];
+  if (!id[0]) {
+    uint8_t mac[6] = {};
+    esp_read_mac(mac, ESP_MAC_WIFI_STA);
+    snprintf(id, sizeof id, "buddy-%02x%02x%02x", mac[3], mac[4], mac[5]);
+  }
+  Hardware::DeviceStatus s;
+  s.firmware = firmwareVersion;
+  s.deviceId = id;
+  s.display = panelHealth.state;
+  s.battery = gauge;
+  s.percent = batteryPct;
+  s.millivolts = batteryMv;
+  s.enabled = enabledMask(board, lightState());
+  s.lit = lights.lit;
+  s.cloud = BUDDY_BLYNK;
+  return s;
+}
+bool lightLit(Hardware::Role role) {
+  int ch = firstLight(board, role);
+  return ch >= 0 && (lights.lit >> ch & 1);
+}
+// Returns false for a field that names no channel or isn't exactly 0 or 1.
+bool lightFieldValid(const String &name, const String &value) {
+  if (name != "lights" && !name.startsWith("light.")) return true;
+  return (value == "0" || value == "1") &&
+         (name == "lights" || lightIndex(board, name.c_str() + 6) >= 0);
+}
 void panel() {
   password = prefs.getString("key", "");
   if (!password.length()) {
@@ -39,7 +69,7 @@ void panel() {
   web.on("/pair", HTTP_POST, [] {
     if (!web.hasHeader("X-Buddy") || !pairing.length() ||
         millis() - pairStart >= 60000 || tries >= 5) {
-      web.send(403, "text/plain", "Tap five times to pair");
+      web.send(403, "text/plain", "Tap five times or send pair over USB");
       return;
     }
     if (web.arg("code") != pairing) {
@@ -78,7 +108,7 @@ void panel() {
     else
       web.send(
           200, "text/html",
-          R"PAIR(<meta name=viewport content="width=device-width,initial-scale=1"><style>body{background:#09111d;color:#edf6ff;font:18px system-ui;max-width:360px;margin:15vh auto;padding:24px}input,button{padding:15px;border-radius:18px;border:0;font:inherit;width:100%;margin:6px 0}button{background:#155956;color:white}</style><h1>Desk Buddy</h1><p>Tap the touch pad five times quickly. Enter the six digits on the OLED within a minute.</p><form><input required inputmode=numeric maxlength=6 pattern="[0-9]{6}" placeholder="Pairing code"><button>Pair this browser</button></form><small>Use only on trusted Wi-Fi. Local traffic is unencrypted.</small><script>document.querySelector('form').onsubmit=async e=>{e.preventDefault();let r=await fetch('/pair',{method:'POST',headers:{'X-Buddy':'1'},body:new URLSearchParams({code:document.querySelector('input').value})});if(r.ok)location.reload();else alert(await r.text())}</script>)PAIR");
+          R"PAIR(<meta name=viewport content="width=device-width,initial-scale=1"><style>body{background:#09111d;color:#edf6ff;font:18px system-ui;max-width:360px;margin:15vh auto;padding:24px}input,button{padding:15px;border-radius:18px;border:0;font:inherit;width:100%;margin:6px 0}button{background:#155956;color:white}</style><h1>Desk Buddy</h1><p>Tap the touch pad five times quickly. Enter the six digits on the OLED within a minute. Without a touch pad or OLED, send <b>pair</b> over USB serial to see the code.</p><form><input required inputmode=numeric maxlength=6 pattern="[0-9]{6}" placeholder="Pairing code"><button>Pair this browser</button></form><small>Use only on trusted Wi-Fi. Local traffic is unencrypted.</small><script>document.querySelector('form').onsubmit=async e=>{e.preventDefault();let r=await fetch('/pair',{method:'POST',headers:{'X-Buddy':'1'},body:new URLSearchParams({code:document.querySelector('input').value})});if(r.ok)location.reload();else alert(await r.text())}</script>)PAIR");
   });
   web.on("/personality", HTTP_GET, [] {
     if (!authorized()) return;
@@ -94,9 +124,15 @@ void panel() {
         ",\"song\":" + quoted(msg[30]) + ",\"artist\":" + quoted(msg[31]) +
         ",\"hour12\":" + int(hour12) +
         ",\"mirror\":2,\"firmware\":" + quoted(firmwareVersion) +
+        ",\"api\":1,\"hw\":" + deviceStatus().revision() +
         ",\"ota\":" + int(Firmware::enabled()) +
         ",\"cloud\":" + int(Blynk.connected()) + "}";
     web.send(200, "application/json", json);
+  });
+  web.on("/api/v1/capabilities", HTTP_GET, [] {
+    if (!authorized()) return;
+    web.sendHeader("Cache-Control", "no-store");
+    web.send(200, "application/json", Hardware::describe<String>(board, deviceStatus()));
   });
   // Diagnostic work counters, not a current or battery meter.
   web.on("/power", HTTP_GET, [] {
@@ -118,7 +154,8 @@ void panel() {
     String frame = "[";
     bool same = mirror && web.arg("since") == String(Refresh::revision);
     frame.reserve(same || !mirror ? 100 : 1460);
-    for (int n : {visiblePage, v[6], v[7], int(heartLit), int(colourLit),
+    for (int n : {visiblePage, v[6], v[7], int(lightLit(Hardware::Role::Heart)),
+                  int(lightLit(Hardware::Role::Ambient)),
                   int(hidden), v[9], shownMood, v[38], v[1], v[2]})
       frame += String(n) + ",";
     if (same) {
@@ -132,6 +169,7 @@ void panel() {
     frame += ",";
     frame += mirror ? String(Refresh::revision) : String("null");
     frame += "," + quoted(sceneName(shownReaction));
+    frame += "," + String(lights.lit) + "," + String(enabledMask(board, lightState()));
     frame += "]";
     web.sendHeader("Cache-Control", "no-store");
     web.send(200, "application/json", frame);
@@ -174,6 +212,11 @@ void panel() {
   });
   web.on("/set", HTTP_POST, [] {
     if (!authorized()) return;
+    for (int i = 0; i < web.args(); i++)
+      if (!lightFieldValid(web.argName(i), web.arg(i))) {
+        web.send(400, "text/plain", "Unknown light or value");
+        return;
+      }
     uint32_t now = millis();
     if (web.hasArg("9") || web.hasArg("16") || web.hasArg("20") ||
         web.hasArg("10") || web.hasArg("39") || web.hasArg("8")) {
@@ -185,6 +228,14 @@ void panel() {
     if (!laptopActive && web.hasArg("35")) phoneSeen = millis();
     for (int i = 0; i < web.args(); i++) {
       String name = web.argName(i);
+      if (name == "lights" || name.startsWith("light.")) {
+        bool on = web.arg(i) == "1";
+        applyLights(name == "lights"
+                        ? withAll(board, lightState(), on)
+                        : withLight(board, lightState(),
+                                    lightIndex(board, name.c_str() + 6), on));
+        continue;
+      }
       if (name == "birthday") {
         int date = web.arg(i).toInt();
         if (web.arg(i) != String(date) || !birthdayValid(date)) {
